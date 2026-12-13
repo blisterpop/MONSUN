@@ -469,7 +469,13 @@ static void val_text(kdef d, char *t)
         case P_CUTOFF: hz_text(mn_cutoff_hz(v), t); return;
         case P_SSPIN: hz_text(mn_spin_hz(v), t); return;     /* SPIRAL */
         case P_SWARP: hz_text(mn_warp_hz(v), t); return;
-        case P_SJUICE: dec1_text(mn_juice(v), t); return;
+        case P_SJUICE: {             /* two decimals (0.00 .. 0.50) */
+            int32_t c = (int32_t)(mn_juice(v) * 100.0f + 0.5f);
+            int_text(c / 100, t);
+            text_cat(t, c % 100 < 10 ? ".0" : ".");
+            int_text(c % 100, t + txt_len(t));
+            return;
+        }
         case P_SBLEND: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
         case P_FDRIVE: text_cat(t, "X"); dec1_text(mn_drive(v), t + 1); return;     /* SPIRALED */
         case P_FSLOPE: int_text(24 - (v * 12 + 63) / 127, t); text_cat(t, " DB"); return;
