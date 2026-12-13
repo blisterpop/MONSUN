@@ -17,6 +17,7 @@ void mn_init(mn_engine *e, float sr, mn_patch *pt)
     e->rs = 0x6C8E9CF5u;
     e->bend_range = 2.0f;
     e->pitch = e->pitch_to = 48.0f;
+    e->sp_p3 = 0.5f;                     /* SPIRAL: saw 3 half a cycle on (the Max device's 445 Hz start) */
     for (i = 0; i < 3; i++)
         e->mod[i].rs = 0x2545F491u * (uint32_t)(i + 1) + 12345u;
     e->dr.rs = 0x1B873593u;
