@@ -7,7 +7,6 @@ static const char *const SW_SYNC3[2] = {"FREE", "BPM"};
 static const char *const GMODE_NAME[2] = {"ON", "AUTO"};
 static const char *const SYNC_NAME[4] = {"FREE", "KEY", "BPM", "BPM KEY"};
 static const char *const LWAVE_NAME[5] = {"TRI", "SQUARE", "PULSE 25", "TRAPEZ", "CHAOS SAW"};
-static const char *const DVS_NAME[MN_NDVS] = {"1", "2", "3", "4", "6", "8", "12", "16", "24", "32"};
 
 const char *const MN_MODE_NAME[MN_NMODES] = {"LFO", "ENV", "RANDOM", "STEP"};
 const char *const MN_X1_NAME[MN_NX1] = {"HARD CLIP", "FOLDBACK", "S-CURVE", "TRI CLIP", "SHRED", "BIT CRUSH"};
@@ -18,11 +17,10 @@ const char *const MN_DEST_NAME[MN_NDEST] = {"CV", "CV1", "CV2", "WAV", "CUT", "V
 const char *const MN_DEST_LONG[MN_NDEST] = {"PITCH", "VCO 1 PITCH", "VCO 2 PITCH", "WAVE", "CUTOFF", "VCA",
                                             "FX1 MIX", "FILTER FM", "FX2 MIX", "FX3 MIX", "RESONANCE",
                                             "EG LEVEL", "HIGH PASS"};
-const char *const MN_DIV_NAME[MN_NDIV] = {"4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16",
-                                          "1/16T", "1/32", "1/64"};
-const float MN_DIV_BEATS[MN_NDIV] = {16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.6666667f, 0.5f, 0.3333333f, 0.25f, 0.1666667f,
-                                     0.125f, 0.0625f};
-const uint8_t MN_DVS[MN_NDVS] = {1, 2, 3, 4, 6, 8, 12, 16, 24, 32};
+const char *const MN_DIV_NAME[MN_NDIV] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/4T",
+                                          "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64", "1/128"};
+const float MN_DIV_BEATS[MN_NDIV] = {64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.6666667f, 0.5f, 0.3333333f, 0.25f,
+                                     0.1666667f, 0.125f, 0.0625f, 0.03125f};
 const char *const MN_WAVE_NAME[MN_NWAVES] = {"TRI", "SAW", "2 SAW", "SAW+SQR", "2 SQR", "PULSE", "FM SOFT",
                                              "FM HARD"};
 
@@ -85,10 +83,6 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"FX3 Mix", "MIX", 0, MK_UNI, 0, 0},
     {"FX3 Sync", "SYNC", 127, MK_SW, 2, SW_SYNC3},
     MOD_PARAMS("1"), MOD_PARAMS("2"), MOD_PARAMS("3"),
-    {"Sequence Length", "LENG", 15, MK_LIST, MN_STEPS, 0},
-    {"Sequence Divisions", "DVS", 7, MK_LIST, MN_NDVS, DVS_NAME},
-    {"Sequence Probability", "PROB", 127, MK_UNI, 0, 0},
-    {"Sequence Swing", "SWING", 0, MK_UNI, 0, 0},
     /* SPIRAL: defaults = Jimmy's saved knobs in Spiral-A.als (Blend 0.59, Juice 2.87, Spin 685 Hz, Warp 70.9 Hz) */
     {"Spiral Blend", "BLEND", 75, MK_UNI, 0, 0},
     {"Spiral Juice", "JUICE", 73, MK_UNI, 0, 0},
@@ -147,11 +141,6 @@ void mn_patch_init(mn_patch *pt)
             pt->lvl[m][i] = 64;
         for (i = 0; i < MN_MSTEPS; i++)
             pt->mstep[m][i] = 64;
-    }
-    for (i = 0; i < MN_STEPS; i++) {
-        pt->seq[i].note = 48;
-        pt->seq[i].gate = 64;
-        pt->seq[i].vel = 100;
     }
     pt->bpm = 120;
     {

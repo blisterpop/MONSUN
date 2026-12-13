@@ -13,7 +13,7 @@ static mn_engine E;
 static mn_patch P;
 
 /* eine Note, 0.8 s: Pegel (dB) und Helligkeit (Anteil der Differenzen: grob die Höhen) */
-static void measure(const mn_patch *src, int seq, double *db, double *hi, double *wid)
+static void measure(const mn_patch *src, double *db, double *hi, double *wid)
 {
     int i, j;
     double s = 0, d = 0, side = 0;
@@ -21,13 +21,10 @@ static void measure(const mn_patch *src, int seq, double *db, double *hi, double
     P = *src;
     mn_init(&E, SR, &P);
     mn_fx_memory(&E, DL, DR, CHO, REV);
-    if (seq)
-        mn_play(&E, 1);
-    else
-        mn_note_on(&E, 48, 100);
+    mn_note_on(&E, 48, 100);              /* (SPIRAL: no sequencer: always a note) */
     for (i = 0; i < SR * 8 / 10; i += 128) {
         float l[128], r[128];
-        if (i / 128 == SR / 2 / 128 && !seq)
+        if (i / 128 == SR / 2 / 128)
             mn_note_off(&E, 48);
         mn_render(&E, l, r, 128);
         for (j = 0; j < 128; j++) {
@@ -63,8 +60,8 @@ int main(void)
                 a.p[P_MOD(m) + MO_MODE] = b.p[P_MOD(m) + MO_MODE] = (uint8_t)mode;
             a.mstep[m][1] = b.mstep[m][1] = 127;
         }
-        measure(&a, id >= P_SLEN, &da, &ha, &wa);
-        measure(&b, id >= P_SLEN, &db, &hb, &wb);
+        measure(&a, &da, &ha, &wa);
+        measure(&b, &db, &hb, &wb);
         if (fabs(da - db) < 0.3 && fabs(ha - hb) < 0.01 * (ha + hb + 1e-6) && fabs(wa - wb) < 0.5) {
             printf("NO EFFECT %-24s  %6.1f dB %6.3f | %6.1f dB %6.3f\n", MN_PARAMS[id].name, da, ha, db, hb);
             dead++;
