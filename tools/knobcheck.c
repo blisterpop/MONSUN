@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – jeder Parameter von ganz links nach ganz rechts: ändert sich der Klang? (Pegel und Helligkeit)
- *   cc -O2 -Idsp dsp/monsun_core.c tools/knobcheck.c -lm -o knobcheck && ./knobcheck */
-#include "monsun_core.h"
+/* SPIRAL – jeder Parameter von ganz links nach ganz rechts: ändert sich der Klang? (Pegel und Helligkeit)
+ *   cc -O2 -Idsp dsp/spiral_core.c tools/knobcheck.c -lm -o knobcheck && ./knobcheck */
+#include "spiral_core.h"
 #include <math.h>
 #include <stdio.h>
 

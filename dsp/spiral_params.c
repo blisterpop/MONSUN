@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – die Parameterliste (FM-1 und VST lesen dieselbe) und die Umrechnungen. Teil von monsun_core.c */
+/* SPIRAL – die Parameterliste (FM-1 und VST lesen dieselbe) und die Umrechnungen. Teil von spiral_core.c */
 
 static const char *const SW_ONOFF[2] = {"OFF", "ON"};
 static const char *const SW_SYNC3[2] = {"FREE", "BPM"};

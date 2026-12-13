@@ -1,4 +1,4 @@
-# SPIRAL
+# SPIRALED
 
 A monophonic synth firmware for the M-VAVE FM-1 by **blisterpop** (Jimmy Lem). Its voice is Jimmy's **Spiral**, a Max
 for Live synth from February 2025; around it, the filter, envelopes, modulators, effects and screens of
@@ -10,7 +10,8 @@ Unofficial, and a work in progress: no sequencer, no drum machine, made to be pl
 ## The voice
 
 Spiral, as in the Max device (v0.4): three raw saws at the note (no band-limiting, the grit is wanted), one of them
-multiplied by a **logarithmic spiral**, cos(2πx)·e^(2x), and the result run through a biquad filter whose own
+multiplied by a **logarithmic spiral**, cos(2πx)·e^(2x) (one coordinate of a spiral whose radius grows about 7.4 times
+per turn), and the result run through a biquad filter whose own
 coefficients are driven by audio. Then a hard clip, and from there into MONSUN's ladder.
 
 | Knob | What it does |
@@ -19,6 +20,9 @@ coefficients are driven by audio. Then a hard clip, and from there into MONSUN's
 | **JUICE** | An offset into the filter and how hard saw 2 drives it (0 .. 5) |
 | **SPIN** | The spiral's speed, 0 .. 1000 Hz |
 | **WARP** | The sine that sets the filter's first coefficient, 0 .. 100 Hz (its phase pushed by saw 2) |
+
+The idea came from the logarithmic spiral itself, which Jimmy was reading about while building the Max device in
+February 2025.
 
 The defaults are the knobs in Jimmy's `Spiral-A` Live set (59 %, 2.9, 685 Hz, 71 Hz). **VCO LVL** sets how hard the
 clipped Spiral drives the filter.
@@ -89,7 +93,7 @@ A 2-pole **high-pass** (HP CUT on the filter page), then
 | ALGORITHM, SEQ, PLAY, ARP | Free (MONSUN's STORM, sequencer, GROOVE and HOLD are gone) |
 
 The sound you are working on saves itself once no note is sounding; the slots only with SAVE. The 16 factory presets
-are still MONSUN's (MONSUN, DARKSUB, ACIDRN, ...), played through Spiral; SPIRAL's own come later.
+are still MONSUN's (MONSUN, DARKSUB, ACIDRN, ...), played through Spiral; SPIRALED's own come later.
 
 ## MIDI CC
 
@@ -120,23 +124,23 @@ the STEP RATE have no CC.
 
 `dsp/` is plain C with no tie to the FM-1. To hear it on a computer:
 
-    cc -O2 -Idsp dsp/monsun_core.c tools/render_demo.c -lm -o render_demo && ./render_demo .
-    cc -O2 -Idsp dsp/monsun_core.c tools/spiral_render.c -lm -o spiral_render && ./spiral_render .
+    cc -O2 -Idsp dsp/spiral_core.c tools/render_demo.c -lm -o render_demo && ./render_demo .
+    cc -O2 -Idsp dsp/spiral_core.c tools/spiral_render.c -lm -o spiral_render && ./spiral_render .
 
 `render_demo` plays every preset; `spiral_render` plays the `Spiral-A` clip for comparison with the Max device;
 `tools/knobcheck.c` turns every parameter from one end to the other and measures what changes.
 
 ## Building
 
-    git clone --recursive https://github.com/blisterpop/MONSUN
+    git clone --recursive https://github.com/blisterpop/Spiraled
     X0X_FONTSET=terminus python3 fm1-base/tools/build.py . --host
-    build/host/spiral_host tests/basic.txt build/host
+    build/host/spiraled_host tests/basic.txt build/host
 
-GitHub Actions builds the installable `.fwsc` (spiral-firmware) and the `.rfm1` for the players (spiral-rfm1) on every
+GitHub Actions builds the installable `.fwsc` (spiraled-firmware) and the `.rfm1` for the players (spiraled-rfm1) on every
 pull request and push to main (Actions tab > the run > Artifacts). Releases only come from a `v*` tag pushed by hand.
 Firmware identity: `FM-1_315` (dev builds `FM-1_31500`).
 
 ## Licence
 
-MPL-2.0. MONSUN © 2026 swtdr34mz; the Spiral voice and the SPIRAL changes © 2026 blisterpop. See
+MPL-2.0. MONSUN © 2026 swtdr34mz; the Spiral voice and the SPIRALED changes © 2026 blisterpop. See
 [CREDITS.md](CREDITS.md). Unofficial: not made by or connected with M-VAVE or Dreadbox.

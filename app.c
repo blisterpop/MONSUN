@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* SPIRAL (after MONSUN): Bedienung, Seiten, Presets, Sequencer-Editor, Bildschirm. Teil des Unity-Builds (device/unity.c,
- * host/plat_host.c), nach der Plattform: gfx.c und announce.c sind sichtbar. Der Klang ist dsp/monsun_core.c.
+/* SPIRALED (after MONSUN): Bedienung, Seiten, Presets, Sequencer-Editor, Bildschirm. Teil des Unity-Builds (device/unity.c,
+ * host/plat_host.c), nach der Plattform: gfx.c und announce.c sind sichtbar. Der Klang ist dsp/spiral_core.c.
  *
  * Bedienung (wie das Panel des Typhon, auf die Knöpfe des FM-1 verteilt)
  *   K1..K4     die vier Regler der Seite
@@ -18,7 +18,7 @@
  *   OCT- OCT+  die Oktave der Tasten
  *   Tasten     spielen (mit Anschlag)   (SPIRAL: no sequencer; SEQ, PLAY and ARP are free) */
 #include "fastmath.h"
-#include "monsun_core.h"
+#include "spiral_core.h"
 
 #define SR 44100.0f
 
@@ -1357,7 +1357,7 @@ static void oled_glo(void)
         rrect(14, 70, 6 + (int32_t)(cpu > 100u ? 100u : cpu) * 206 / 100, 6, 3.0f,
               cpu > 80u ? c3(C_RED) : mix3(teal, rgb3(255, 255, 255), 0.3f), cpu > 80u ? c3(C_RED) : teal, 1.0f);
     }
-    cv_text(14, 82, &FONT_XS, "SPIRAL V" APP_VERSION, C_OLED_DIM);
+    cv_text(14, 82, &FONT_XS, "SPIRALED V" APP_VERSION, C_OLED_DIM);
 }
 
 static void oled_save(void)
@@ -1456,9 +1456,9 @@ static void draw_head(uint32_t now)
         text_glow(x + 8, 3, &FONT_B, ui.msg[1], C_YEL, C_YEL_DIM);
     } else {
         bloom(36.0f, 11.0f, 34.0f, yel, 0.10f);   /* der Name leuchtet */
-        text_glow(8, 2, &FONT_B, "SPIRAL", C_YEL, C_YEL_DIM);
+        text_glow(8, 2, &FONT_B, "SPIRALED", C_YEL, C_YEL_DIM);
 
-        x = 8 + text_w(&FONT_B, "SPIRAL");
+        x = 8 + text_w(&FONT_B, "SPIRALED");
         cv_text(x + 6, 4, &FONT_XS, "MONO", C_WHITE);
         cv_text(x + 6, 14, &FONT_XS, "SYNTH", C_SUB);
         /* der Platz als Schild */
@@ -1574,7 +1574,7 @@ static void intro_scene(float t, int32_t y0, int32_t h)
         col3 c = mix3(c3(C_PANEL), yel, logo);
         uint16_t cc = c565(c), halo = c565(mix3(c3(C_PANEL), c3(C_YEL_DIM), logo));
         bloom(120.0f, 176.0f, 80.0f, yel, 0.22f * logo * (1.4f - 0.4f * logo));
-        text_glow(120 - text_w(&APP_BIG_FONT, "SPIRAL") / 2, 160, &APP_BIG_FONT, "SPIRAL", cc, halo);
+        text_glow(120 - text_w(&APP_BIG_FONT, "SPIRALED") / 2, 160, &APP_BIG_FONT, "SPIRALED", cc, halo);
     }
     if (sub > 0.0f) {
         ctext(120, 198, &FONT_XS, "MONO SYNTHESIZER", c565(mix3(c3(C_PANEL), c3(C_WHITE), sub)));
@@ -1717,7 +1717,7 @@ void app_frame(void)
     lights();
     ui.frame++;
     if (ann_on() && ann_where()) {
-        char t[48] = "SPIRAL. ";
+        char t[48] = "SPIRALED. ";
         text_cat(t, PAGE_NAME[ui.page]);
         text_cat(t, ". ");
         text_cat(t, edit.name);

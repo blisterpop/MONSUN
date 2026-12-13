@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – Offline-Renderer am PC: jedes Preset als WAV (drei gespielte Noten; SPIRAL: no sequencer), dazu Pegel und
- * Rechenzeit. cc -O2 -Idsp dsp/monsun_core.c tools/render_demo.c -lm -o render_demo && ./render_demo out/ */
-#include "monsun_core.h"
+/* SPIRAL – Offline-Renderer am PC: jedes Preset als WAV (drei gespielte Noten; SPIRAL: no sequencer), dazu Pegel und
+ * Rechenzeit. cc -O2 -Idsp dsp/spiral_core.c tools/render_demo.c -lm -o render_demo && ./render_demo out/ */
+#include "spiral_core.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

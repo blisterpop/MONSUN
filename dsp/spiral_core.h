@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – der Klangkern. Reines C, keine Abhängigkeit von der FM-1-Plattform: dieselben Dateien laufen in der
+/* SPIRAL – der Klangkern. Reines C, keine Abhängigkeit von der FM-1-Plattform: dieselben Dateien laufen in der
  * Firmware (app.c) und später in einem VST-Plugin.
  *
  * Ein monophoner Synth nach dem Konzept des Dreadbox Typhon: zwei VCOs, deren Wellen-Kombinationen ein Regler

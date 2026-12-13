@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – die Stimme (SPIRAL: the Spiral voice in place of the two VCOs), der Ladder, die Hüllkurven. Teil von monsun_core.c */
+/* SPIRAL – die Stimme (SPIRAL: the Spiral voice in place of the two VCOs), der Ladder, die Hüllkurven. Teil von spiral_core.c */
 
 /* ---- Oszillator: Dreieck, Säge, Rechteck, schmaler Puls (PolyBLEP); die Form stufenlos 0..3 ---- */
 static inline float blep(float t, float dt)

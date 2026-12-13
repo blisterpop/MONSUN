@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – die Zeichenwerkzeuge für die hochwertige Optik: Kantenglättung, Transparenz, Verläufe, Leuchten.
+/* SPIRAL – die Zeichenwerkzeuge für die hochwertige Optik: Kantenglättung, Transparenz, Verläufe, Leuchten.
  * Sie zeichnen direkt in fm1-bases Leinwand (cv_px, aus gfx.c im selben Unity-Build) und mischen jeden Pixel mit
  * dem, was schon da ist. Teil von app.c (eingebunden). */
 
