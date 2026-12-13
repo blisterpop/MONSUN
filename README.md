@@ -1,3 +1,5 @@
+> **SPIRAL** — work in progress. A fork of [MONSUN](https://github.com/swtdr34mz-afk/MONSUN) by swtdr34mz (MPL-2.0), where Jimmy Lem's Spiral synth voice will replace MONSUN's oscillators. Until that's done, this firmware is MONSUN under a new name, and the manual below is MONSUN's.
+
 # MONSUN
 
 A monophonic synth for the M-VAVE FM-1 by **swtdr34mz**, in the spirit of the Dreadbox Typhon.
