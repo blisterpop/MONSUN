@@ -61,37 +61,7 @@ static inline float shape(float ph, float inc, float s)
     return shape_one(ph, dt, i) * (1.0f - f) + shape_one(ph, dt, i + 1) * f;
 }
 
-/* ---- die WAVE-Stellungen: Form und Pegel beider VCOs, und wie stark VCO 2 VCO 1 moduliert (FM).
- *      Der Regler blendet zwischen benachbarten Stellungen, er schaltet nicht. ---- */
-typedef struct { float s1, l1, s2, l2, fm; } wave_pos;
-static const wave_pos WAVES[MN_NWAVES] = {
-    {0.0f, 1.0f, 0.0f, 0.0f, 0.0f},    /* TRI */
-    {1.0f, 1.0f, 1.0f, 0.0f, 0.0f},    /* SAW */
-    {1.0f, 1.0f, 1.0f, 1.0f, 0.0f},    /* 2 SAW */
-    {1.0f, 1.0f, 2.0f, 1.0f, 0.0f},    /* SAW+SQR */
-    {2.0f, 1.0f, 2.0f, 1.0f, 0.0f},    /* 2 SQR */
-    {3.0f, 1.0f, 2.0f, 0.7f, 0.0f},    /* PULSE */
-    {0.0f, 1.0f, 0.0f, 0.0f, 0.45f},   /* FM SOFT: VCO 2 (Dreieck) moduliert VCO 1 */
-    {0.0f, 1.0f, 0.0f, 0.25f, 1.4f},   /* FM HARD */
-};
-
-static void wave_at(float pos, wave_pos *w)
-{
-    int i;
-    float f;
-    pos = mn_clamp(pos, 0.0f, (float)(MN_NWAVES - 1));
-    i = (int)pos;
-    if (i >= MN_NWAVES - 1) {
-        *w = WAVES[MN_NWAVES - 1];
-        return;
-    }
-    f = pos - (float)i;
-    w->s1 = WAVES[i].s1 + (WAVES[i + 1].s1 - WAVES[i].s1) * f;
-    w->l1 = WAVES[i].l1 + (WAVES[i + 1].l1 - WAVES[i].l1) * f;
-    w->s2 = WAVES[i].s2 + (WAVES[i + 1].s2 - WAVES[i].s2) * f;
-    w->l2 = WAVES[i].l2 + (WAVES[i + 1].l2 - WAVES[i].l2) * f;
-    w->fm = WAVES[i].fm + (WAVES[i + 1].fm - WAVES[i].fm) * f;
-}
+/* (SPIRAL: MONSUN's WAVE positions and wave_at() removed; its oscillators no longer sound) */
 
 /* ---- der Ladder nach Huovilainen (aus RAND): vier sättigende Stufen, mit doppelter Samplerate ---- */
 static inline float ladder_run(mn_ladder *f, float x, float g, float k)
@@ -180,6 +150,66 @@ static inline float adsr_run(mn_adsr *a)
     return a->level;
 }
 
+/* ---- SPIRAL (blisterpop): Jimmy Lem's Max for Live voice, v0.4 (2025-02-16), one sample at the base rate.
+ *   saws: three raw phasor~ (0..1, no band-limiting: the grit is wanted) at the note; s3 starts half a cycle on
+ *   spiral: phasor~ at SPIN through cos(2 pi x) * exp(2 x) (the logarithmic spiral), times saw 1, BLEND crossfades
+ *   biquad~: input = crossfade + saw 3 + JUICE; a0 = cycle~(WARP, phase pushed by a1) * saw 1; a1 = saw 2 * -1.5 JUICE;
+ *            a2 / b1 / b2 = filtergraph~'s saved lowpass (3461 Hz, Q 0.707)
+ *   clip~ -0.99..0.99, now before MONSUN's ladder (Jimmy's choice, 2026-12-12), not after the amp envelope ---- */
+static inline float sp_cos2pi(float x)   /* cos(2 pi x), x in [0,1) */
+{
+    float t = 0.25f - x;
+    if (t < -0.5f)
+        t += 1.0f;
+    if (t > 0.25f)
+        t = 0.5f - t;
+    else if (t < -0.25f)
+        t = -0.5f - t;
+    return mn_sin(2.0f * MN_PI * t);
+}
+
+static inline float sp_wrap(float p)
+{
+    p -= (float)(int)p;
+    return p < 0.0f ? p + 1.0f : p;
+}
+
+static void spiral_coefs(mn_engine *e)   /* filtergraph~ lowpass, RBJ form, at the base rate */
+{
+    float w = 2.0f * MN_PI * 3461.35f / e->sr, sn, cs, alpha, n;
+    if (w > 0.5f * MN_PI)
+        w = 0.5f * MN_PI;
+    sn = mn_sin(w);
+    cs = mn_sin(0.5f * MN_PI - w);
+    alpha = sn / (2.0f * 0.70710677f);
+    n = 1.0f + alpha;
+    e->sp_a2 = (1.0f - cs) * 0.5f / n;
+    e->sp_b1 = -2.0f * cs / n;
+    e->sp_b2 = (1.0f - alpha) / n;
+}
+
+static inline float spiral_step(mn_engine *e, float inc, float blend)
+{
+    float s1 = e->sp_p1, s2 = e->sp_p2, s3 = e->sp_p3, ps = e->sp_ps, j = e->u_sjuice;
+    float spiral = sp_cos2pi(ps) * mn_exp2(2.0f * 1.44269504f * ps);
+    float x = s1 * (1.0f - blend) + s1 * spiral * blend + s3 + j;
+    float a1 = s2 * (-1.5f * j);
+    float a0 = sp_cos2pi(sp_wrap(e->sp_pc + a1)) * s1;
+    float y = a0 * x + a1 * e->sp_x1 + e->sp_a2 * e->sp_x2 - e->sp_b1 * e->sp_y1 - e->sp_b2 * e->sp_y2;
+    if (y > 1e6f || y < -1e6f || y != y)  /* (cannot run away: the feedback half is a fixed lowpass; a guard anyway) */
+        y = 0.0f;
+    e->sp_x2 = e->sp_x1;
+    e->sp_x1 = x;
+    e->sp_y2 = e->sp_y1;
+    e->sp_y1 = mn_abs(y) < 1e-15f ? 0.0f : y;
+    e->sp_p1 = sp_wrap(s1 + inc);
+    e->sp_p2 = sp_wrap(s2 + inc);
+    e->sp_p3 = sp_wrap(s3 + inc);
+    e->sp_ps = sp_wrap(ps + e->u_sspin / e->sr);
+    e->sp_pc = sp_wrap(e->sp_pc + e->u_swarp / e->sr);
+    return mn_clamp(y, -0.99f, 0.99f);
+}
+
 /* ---- umrechnen, wenn sich der Klang geändert hat ---- */
 static float nrm(int v) { return (float)v * (1.0f / 127.0f); }
 static float bipn(int v) { return mn_clamp(((float)v - 64.0f) / 63.0f, -1.0f, 1.0f); }
@@ -203,6 +233,11 @@ static void voice_update(mn_engine *e)
     e->legato = p[P_LEGATO] >= 64;
     e->auto_glide = mn_list_index(P_GMODE, p[P_GMODE]) == 1;
     e->u_storm = nrm(p[P_STORM]);
+    e->u_sblend = nrm(p[P_SBLEND]);
+    e->u_sjuice = mn_juice(p[P_SJUICE]);
+    e->u_sspin = mn_spin_hz(p[P_SSPIN]);
+    e->u_swarp = mn_warp_hz(p[P_SWARP]);
+    spiral_coefs(e);
     e->u_hp = p[P_HPCUT] ? 0.01f + nrm(p[P_HPCUT]) * 10.0f : 0.0f;    /* 0: aus; sonst 20 Hz * 2^u (bis 7 kHz) */
     e->u_hpq = nrm(p[P_HPRES]);
     adsr_set(&e->fe, p[P_FA], p[P_FD], p[P_FS], p[P_FR], time_scale(bipn(p[P_FTIME])), e->sr);
@@ -252,34 +287,26 @@ static void mods_run(mn_engine *e, int n);
 static void voice_render(mn_engine *e, float *out, int n)
 {
     int i, os = e->eco ? 1 : 2;
-    float inv = 1.0f / ((float)os * e->sr), fmax = mn_clamp(0.45f * e->sr, 1000.0f, 20000.0f);
+    float fmax = mn_clamp(0.45f * e->sr, 1000.0f, 20000.0f);
     if (e->dirty)
         voice_update(e);
     for (i = 0; i < n; i += 8) {
         int j, c = n - i < 8 ? n - i : 8;
         const float *md = e->md;
-        float pitch, f1, f2, inc1, inc2, inc3, inc4, det, cut, res, ffm, amp_base, velg, egl, comp = 1.0f, g = 0.0f, k = 0.0f;
+        float pitch, f1, cut, res, ffm, amp_base, velg, egl, comp = 1.0f, g = 0.0f, k = 0.0f;
         float st = e->u_storm, mixg;
-        wave_pos w;
         mods_run(e, c);
         /* Glide, einmal pro Stück */
         e->pitch = e->pitch_to + (e->pitch - e->pitch_to) * e->glide_coef;
         pitch = e->pitch + e->bend + md[D_CV] * 24.0f;
-        /* die VCOs wandern ein paar Cent, jeder für sich */
+        /* die VCOs wandern ein paar Cent (SPIRAL: one drift for its three saws, CV1 moves them all) */
         e->rs ^= e->rs << 13;
         e->rs ^= e->rs >> 17;
         e->rs ^= e->rs << 5;
         e->drift1 += 2e-4f * ((float)(int32_t)e->rs * (1.0f / 2147483648.0f)) - 2e-3f * e->drift1;
-        e->drift2 += 2e-4f * ((float)(int32_t)(e->rs * 2654435761u) * (1.0f / 2147483648.0f)) - 2e-3f * e->drift2;
         f1 = 440.0f * mn_exp2((pitch + md[D_CV1] * 24.0f - 69.0f) * (1.0f / 12.0f) + e->drift1);
-        f2 = 440.0f * mn_exp2((pitch + e->u_tune2 + md[D_CV2] * 24.0f - 69.0f) * (1.0f / 12.0f) + e->drift2);
-        inc1 = mn_clamp(f1 * inv, 0.0f, 0.45f);
-        inc2 = mn_clamp(f2 * inv, 0.0f, 0.45f);
-        det = mn_exp2(st * 0.03f + 0.002f);          /* STORM: die Kopien bis ~35 Cent daneben */
-        inc3 = mn_clamp(inc1 * det, 0.0f, 0.45f);
-        inc4 = mn_clamp(inc2 / det, 0.0f, 0.45f);
-        wave_at(e->u_wave + md[D_WAVE] * (float)(MN_NWAVES - 1), &w);
-        mixg = e->u_vco * 0.62f / (1.0f + 0.55f * w.l2 * (w.fm < 0.3f ? 1.0f : 0.0f)) / (1.0f + st * 0.7f);
+        f1 = mn_clamp(f1, 0.0f, 0.45f * e->sr);
+        mixg = e->u_vco * 0.62f;          /* (SPIRAL: VCO LEVEL = how hard the clipped Spiral drives the ladder) */
         /* der Filter: Cutoff, Key-Track, Hüllkurve, Velocity, Modulatoren; STORM lässt ihn leicht wandern */
         e->storm_wob += (((float)(int32_t)(e->rs >> 1) * (1.0f / 1073741824.0f)) - e->storm_wob) * 0.002f;
         egl = mn_clamp(e->u_egl + md[D_EGL], -1.0f, 1.0f) * 7.0f;
@@ -292,7 +319,8 @@ static void voice_render(mn_engine *e, float *out, int n)
         for (j = 0; j < c; j++) {
             float fe = adsr_run(&e->fe), ae = adsr_run(&e->ae), amp, y = 0.0f, ya = 0.0f;
             int sub;
-            float tri2 = 1.0f - 4.0f * mn_abs(e->o2.phase - 0.5f);
+            float tri2 = 1.0f - 4.0f * mn_abs(e->sp_p2 - 0.5f);   /* (SPIRAL: VCF FM from saw 2's phase) */
+            float spv = spiral_step(e, f1 / e->sr, mn_clamp(e->u_sblend + md[D_WAVE], 0.0f, 1.0f));
             if (!(j & 1)) {                  /* der Filter alle zwei Samples neu (22 kHz Steuerrate) */
                 float fc = 20.0f * mn_exp2(cut + egl * fe + ffm * tri2);
                 fc = mn_clamp(fc, 15.0f, fmax);
@@ -300,19 +328,9 @@ static void voice_render(mn_engine *e, float *out, int n)
                 comp = 1.0f + k * 0.12f;
             }
             for (sub = 0; sub < os; sub++) {
-                float o2v, o1v, ph1, ph2, mix;
-                ph2 = osc_step(&e->o2, inc2);
-                o2v = w.fm > 0.001f ? 1.0f - 4.0f * mn_abs(ph2 - 0.5f) : 0.0f;
-                ph1 = osc_step(&e->o1, mn_clamp(inc1 * (1.0f + w.fm * 2.2f * o2v), -0.45f, 0.45f));
-                o1v = shape(ph1, inc1, w.s1);
-                mix = o1v * w.l1;
-                if (w.l2 > 0.001f)
-                    mix += shape(ph2, inc2, w.s2) * w.l2;
-                if (st > 0.01f) {            /* STORM: je eine verstimmte Kopie */
-                    float p3 = osc_step(&e->o3, inc3), p4 = osc_step(&e->o4, inc4);
-                    mix += st * (shape(p3, inc3, w.s1) * w.l1 + (w.l2 > 0.001f ? shape(p4, inc4, w.s2) * w.l2 : 0.0f));
-                }
-                y = ladder_run(&e->vcf, mix * mixg * comp * 1.6f + 1e-9f, g, k);   /* (+1e-9: keine Denormals) */
+                /* SPIRAL replaces MONSUN's two VCOs, WAVE and STORM's copies: its sample, held for both
+                 * oversampled steps (a zero-order hold, like the original running at the base rate) */
+                y = ladder_run(&e->vcf, spv * mixg * comp * 1.6f + 1e-9f, g, k);   /* (+1e-9: keine Denormals) */
                 if (!sub)
                     ya = y;
             }

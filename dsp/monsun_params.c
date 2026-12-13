@@ -90,6 +90,11 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"Sequence Probability", "PROB", 127, MK_UNI, 0, 0},
     {"Sequence Swing", "SWING", 0, MK_UNI, 0, 0},
     {"Storm", "STORM", 0, MK_UNI, 0, 0},
+    /* SPIRAL: defaults = Jimmy's saved knobs in Spiral-A.als (Blend 0.59, Juice 2.87, Spin 685 Hz, Warp 70.9 Hz) */
+    {"Spiral Blend", "BLEND", 75, MK_UNI, 0, 0},
+    {"Spiral Juice", "JUICE", 73, MK_UNI, 0, 0},
+    {"Spiral Spin", "SPIN", 87, MK_UNI, 0, 0},
+    {"Spiral Warp", "WARP", 90, MK_UNI, 0, 0},
 };
 
 /* ------------------------------------------------------------- Umrechnungen --- */
@@ -156,3 +161,8 @@ void mn_patch_init(mn_patch *pt)
             pt->name[i] = n[i];
     }
 }
+
+/* SPIRAL: knob 0..127 -> the Max device's ranges (live.dial, linear) */
+float mn_spin_hz(int v) { return (float)v * (1000.0f / 127.0f); }
+float mn_warp_hz(int v) { return (float)v * (100.0f / 127.0f); }
+float mn_juice(int v) { return (float)v * (5.0f / 127.0f); }

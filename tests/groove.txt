@@ -1,6 +1,7 @@
-# GROOVE (as on BA-55): HOME twice opens it, REC there switches it on; it plays with PLAY and the kicks pump
+# GROOVE (as on BA-55): HOME three times opens it (SPIRAL: PANEL 2 comes first), REC there switches it on; it plays with PLAY and the kicks pump
 wait 2600
 tap SEL
+tap HOME
 tap HOME
 tap HOME
 wait 30
@@ -32,6 +33,7 @@ expect groove 0
 tap HOME
 wait 30
 expect page 0
+tap HOME
 tap HOME
 wait 30
 expect page 20

@@ -156,11 +156,11 @@ static void e_hold(int on)
 
 /* ------------------------------------------------------------------ Seiten --- */
 enum { PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M1D, PG_M2, PG_M2D, PG_M3, PG_M3D, PG_SET1, PG_SET2,
-       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_SEQ1, PG_SEQ2, PG_GRV, PG_GSET, NPAGES };
+       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_SEQ1, PG_SEQ2, PG_GRV, PG_GSET, PG_MAIN2, NPAGES };   /* PG_MAIN2: SPIRAL's PANEL 2 */
 static const char *const PAGE_NAME[NPAGES] = {"PANEL", "FILTER", "FILTER EG", "AMP EG", "M1", "M1 DEST", "M2",
                                               "M2 DEST", "M3", "M3 DEST", "SET", "SET 2", "FX1 DIST", "FX2 ENHANCE",
                                               "FX3 REFLECT", "FX MORE", "GLOBAL", "SETTINGS", "SEQUENCER",
-                                              "SEQ SETUP", "GROOVE", "GROOVE SETUP"};
+                                              "SEQ SETUP", "GROOVE", "GROOVE SETUP", "PANEL 2"};
 
 enum { K_NONE, K_PARAM, K_LVL, K_DEST, K_MSEL, K_MVAL, K_SSEL, K_SNOTE, K_SGATE, K_SVEL, K_TEMPO, K_BEND, K_MCH,
        K_TOUCH, K_GRV, K_HOLD };
@@ -168,7 +168,7 @@ enum { GV_STYLE, GV_KICK, GV_DRUMS, GV_PUMP, GV_REL, GV_HATS, GV_TUNE, GV_VAR };
 typedef struct { uint8_t kind, id; } kdef;
 
 static const kdef PAGE_K[NPAGES][4] = {
-    {{K_PARAM, P_WAVE}, {K_PARAM, P_TUNE2}, {K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}},
+    {{K_PARAM, P_SBLEND}, {K_PARAM, P_SJUICE}, {K_PARAM, P_SSPIN}, {K_PARAM, P_SWARP}},   /* SPIRAL */
     {{K_PARAM, P_CUTOFF}, {K_PARAM, P_RESON}, {K_PARAM, P_EGLVL}, {K_PARAM, P_HPCUT}},
     {{K_PARAM, P_FA}, {K_PARAM, P_FD}, {K_PARAM, P_FS}, {K_PARAM, P_FR}},
     {{K_PARAM, P_AA}, {K_PARAM, P_AD}, {K_PARAM, P_AS}, {K_PARAM, P_AR}},
@@ -185,6 +185,7 @@ static const kdef PAGE_K[NPAGES][4] = {
     {{K_PARAM, P_SLEN}, {K_PARAM, P_SDVS}, {K_PARAM, P_SPROB}, {K_PARAM, P_SSWING}},
     {{K_GRV, GV_STYLE}, {K_GRV, GV_KICK}, {K_GRV, GV_DRUMS}, {K_GRV, GV_PUMP}},
     {{K_GRV, GV_REL}, {K_GRV, GV_HATS}, {K_GRV, GV_TUNE}, {K_GRV, GV_VAR}},
+    {{K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}, {K_PARAM, P_VCOLVL}, {K_NONE, 0}},   /* SPIRAL: PANEL 2 */
 };
 
 static uint8_t *grv_field(int f)
@@ -507,6 +508,10 @@ static void val_text(kdef d, char *t)
             return;
         }
         case P_CUTOFF: hz_text(mn_cutoff_hz(v), t); return;
+        case P_SSPIN: hz_text(mn_spin_hz(v), t); return;     /* SPIRAL */
+        case P_SWARP: hz_text(mn_warp_hz(v), t); return;
+        case P_SJUICE: dec1_text(mn_juice(v), t); return;
+        case P_SBLEND: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
         case P_HPCUT:
             if (!v)
                 text_cat(t, "OFF");
@@ -651,7 +656,8 @@ static int iclamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v;
 static int32_t knob_step(int k, int32_t e)
 {
     switch (ui.page) {
-    case PG_MAIN: return accel(EN_K1 + k, e, 2, 4) * 5;
+    case PG_MAIN:
+    case PG_MAIN2: return accel(EN_K1 + k, e, 2, 4) * 5;
     case PG_FILTER:
     case PG_FENV:
     case PG_AENV: return accel(EN_K1 + k, e, 2, 4) * 3;
@@ -757,7 +763,7 @@ static void page_set(int pg)
 #define CQ 32
 static volatile uint32_t cq[CQ], cq_w, cq_r;
 static const uint8_t CC_PAGES[] = {PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M2, PG_M3, PG_SET1, PG_SET2,
-                                   PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GRV, PG_GSET};
+                                   PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GRV, PG_GSET, PG_MAIN2};   /* PANEL 2: CC 80-83 */
 #define NCC_PAGES (int)(sizeof CC_PAGES)
 static int cc_slot(uint32_t n)           /* page-in-the-list * 4 + knob of a CC, or -1 */
 {
@@ -946,7 +952,7 @@ static void button(uint32_t i)
         return;
     }
     switch (i) {
-    case B_HOME: page_set(ui.page == PG_MAIN ? PG_GRV : ui.page == PG_GRV ? PG_GSET : PG_MAIN); break;   /* PANEL, GROOVE, GROOVE SETUP */
+    case B_HOME: page_set(ui.page == PG_MAIN ? PG_MAIN2 : ui.page == PG_MAIN2 ? PG_GRV : ui.page == PG_GRV ? PG_GSET : PG_MAIN); break;   /* PANEL, PANEL 2 (SPIRAL), GROOVE, GROOVE SETUP */
     case B_SEL: page_set(PG_FILTER); break;
     case B_ENV: page_set(ui.page == PG_FENV ? PG_AENV : PG_FENV); break;
     case B_LFO: page_set(ui.page >= PG_M1 && ui.page < PG_M3D ? ui.page + 1 : PG_M1); break;
@@ -1064,7 +1070,7 @@ static void lights(void)
 {
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_SEL, B_ENV, B_ENV, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO,
                                              B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_SEQ, B_SEQ,
-                                             B_HOME, B_HOME};
+                                             B_HOME, B_HOME, B_HOME};
     uint32_t btn = 1u << PAGE_BTN[ui.page], dimb, lit = 0, k;
     if (ui.playing)
         btn |= LED_PLAY_GREEN;
@@ -1251,8 +1257,8 @@ static void draw_knob(int k, int32_t cx, int32_t y, uint32_t now)
 /* ---- die Seitengruppen: kleine Leuchtpunkte, wo man in der Gruppe ist ---- */
 static void group_of(int pg, int *i, int *n)
 {
-    static const uint8_t G0[NPAGES] = {0, 0, 0, 1, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 0, 1, 1, 2};
-    static const uint8_t GN[NPAGES] = {3, 1, 2, 2, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2, 2, 3, 3};
+    static const uint8_t G0[NPAGES] = {0, 0, 0, 1, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 0, 1, 2, 3, 1};
+    static const uint8_t GN[NPAGES] = {4, 1, 2, 2, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2, 2, 4, 4, 4};
     *i = G0[pg];
     *n = GN[pg];
 }
@@ -1320,7 +1326,7 @@ static void oled_scope(void)             /* PANEL: das echte Ausgangssignal, auf
 {
     uint32_t w = scope_w, i, start = w - 240u, best = w - 240u;
     float pk = 0.0f, g, px = 0, py = 0;
-    int wi = mn_wave_index(edit.p[P_WAVE]), j;
+    int j;
     col3 teal = c3(C_TEAL);
     for (i = w - 600u; i != w - 240u; i++) {   /* der letzte steigende Nulldurchgang vor dem Fenster */
         float a = scope_ring[(i - 1u) % SCOPE_N], b = scope_ring[i % SCOPE_N];
@@ -1334,15 +1340,7 @@ static void oled_scope(void)             /* PANEL: das echte Ausgangssignal, auf
             pk = v;
     }
     oled_grid();
-    if (pk < 0.002f) {                   /* still: die Form der WAVE-Stellung, gedimmt */
-        float r2 = fm_exp2f(mn_tune2_semis(edit.p[P_TUNE2]) / 12.0f);
-        for (j = 0; j <= 216; j += 2) {
-            float y = 50.0f - wave_preview((float)j / 108.0f, wi, r2) * 28.0f, x = 12.0f + (float)j;
-            if (j)
-                neon(px, py, x, y, teal, 0.45f);
-            px = x;
-            py = y;
-        }
+    if (pk < 0.002f) {                   /* still: (SPIRAL) nothing but the grid */
     } else {
         g = 34.0f / (pk < 0.08f ? 0.08f : pk);
         for (j = 0; j < 216; j++) {
@@ -1355,7 +1353,7 @@ static void oled_scope(void)             /* PANEL: das echte Ausgangssignal, auf
             py = y;
         }
     }
-    oled_title("WAVE", MN_WAVE_NAME[wi]);
+    oled_title("SPIRAL", ui.page == PG_MAIN2 ? "PANEL 2" : "");
 }
 
 static void oled_filter(void)            /* die Filterkurve, wie sie gerade wirklich steht (Hüllkurve, Modulatoren, Tasten):
@@ -1700,7 +1698,7 @@ static void oled_groove(void)            /* die Spuren des Grooves (zwei Takte),
 
 static int oled_animated(void)           /* diese Seiten bewegen sich: das OLED jeden zweiten Frame neu */
 {
-    return ui.page == PG_MAIN || ui.page == PG_FILTER || ui.page == PG_FENV || ui.page == PG_AENV
+    return ui.page == PG_MAIN || ui.page == PG_MAIN2 || ui.page == PG_FILTER || ui.page == PG_FENV || ui.page == PG_AENV
            || ui.page == PG_SET1 || ui.page == PG_SET2 || mod_of_page(ui.page) >= 0
            || ((ui.page == PG_SEQ1 || ui.page == PG_SEQ2) && ui.rec) || ui.page == PG_GLO1 || ui.page == PG_GLO2
            || ui.page == PG_GRV || ui.page == PG_GSET;
@@ -1716,7 +1714,8 @@ static void draw_oled(void)
         oled_mod(m, (ui.page - PG_M1) & 1);
     else
         switch (ui.page) {
-        case PG_MAIN: oled_scope(); break;
+        case PG_MAIN:
+        case PG_MAIN2: oled_scope(); break;
         case PG_FILTER: oled_filter(); break;
         case PG_FENV: oled_env(1); break;
         case PG_AENV:

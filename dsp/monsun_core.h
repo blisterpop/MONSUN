@@ -42,6 +42,8 @@ enum {
     P_SLEN = P_M3 + MO_N, P_SDVS, P_SPROB, P_SSWING,
     /* STORM (ALGORITHM) */
     P_STORM,
+    /* SPIRAL (blisterpop): the Spiral voice from Jimmy Lem's Max for Live device (2025-02-16, v0.4) */
+    P_SBLEND, P_SJUICE, P_SSPIN, P_SWARP,
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -194,6 +196,10 @@ typedef struct {
     int gate;
     /* Stimme */
     mn_osc o1, o2, o3, o4;               /* o3 / o4: die STORM-Kopien */
+    /* SPIRAL voice: three raw saws at the note, the spiral ramp, the cycle~ phase, the modulated biquad~ */
+    float sp_p1, sp_p2, sp_p3, sp_ps, sp_pc;
+    float sp_x1, sp_x2, sp_y1, sp_y2, sp_a2, sp_b1, sp_b2, sp_out;
+    float u_sblend, u_sjuice, u_sspin, u_swarp;
     mn_ladder vcf;
     mn_adsr fe, ae;
     float hb[46];
@@ -269,6 +275,9 @@ float mn_env_ms(int v, int attack);
 float mn_lfo_hz(int v);
 float mn_tune2_semis(int v);
 float mn_glide_ms(int v);
+float mn_spin_hz(int v);                 /* SPIRAL */
+float mn_warp_hz(int v);
+float mn_juice(int v);
 int mn_list_index(int id, int v);        /* MK_LIST: welcher Eintrag */
 int mn_list_value(int id, int idx);      /* der Bytewert eines Eintrags */
 int mn_wave_index(int v);
