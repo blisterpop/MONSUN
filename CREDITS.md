@@ -2,7 +2,7 @@
 
 SPIRALED by blisterpop (Jimmy Lem): a fork of MONSUN with the Spiral voice from Jimmy's own Max for Live device (2025),
 in place of MONSUN's oscillators; MONSUN's sequencer, GROOVE, STORM and HOLD are removed. The Spiral voice was inspired
-by the logarithmic spiral on the "Mathematical Curves" page of *Designa* (Wooden Books). Everything below is MONSUN's.
+by the logarithmic spiral. Everything below is MONSUN's.
 
 MONSUN by swtdr34mz. All of its own code (the voice, the sequencer, the screens) is written for this project. All sounds
 are synthesized in the firmware: no samples. The concept follows the Dreadbox Typhon

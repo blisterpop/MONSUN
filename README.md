@@ -21,8 +21,8 @@ coefficients are driven by audio. Then a hard clip, and from there into MONSUN's
 | **SPIN** | The spiral's speed, 0 .. 1000 Hz |
 | **WARP** | The sine that sets the filter's first coefficient, 0 .. 100 Hz (its phase pushed by saw 2) |
 
-The idea came from the logarithmic and Archimedean spirals on the "Mathematical Curves" page of *Designa* (Wooden
-Books), which Jimmy was reading while building the Max device in February 2025.
+The idea came from the logarithmic spiral itself, which Jimmy was reading about while building the Max device in
+February 2025.
 
 The defaults are the knobs in Jimmy's `Spiral-A` Live set (59 %, 2.9, 685 Hz, 71 Hz). **VCO LVL** sets how hard the
 clipped Spiral drives the filter.
