@@ -17,7 +17,7 @@ coefficients are driven by audio. Then a hard clip, and from there into the filt
 | Knob | What it does |
 | --- | --- |
 | **BLEND** | The plain saw against the saw times the spiral |
-| **JUICE** | An offset into the filter and how hard saw 2 drives it (0 .. 0.5) |
+| **JUICE** | An offset into the filter and how hard saw 2 drives it (0 .. 1.0) |
 | **SPIN** | The spiral's speed, 0 .. 1000 Hz |
 | **WARP** | The sine that sets the filter's first coefficient, 4 .. 100 Hz (its phase pushed by saw 2) |
 
