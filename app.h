@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN by swtdr34mz: ein monophoner Synth für das M-VAVE FM-1 (auf fm1-base) nach dem Konzept des Dreadbox Typhon.
+/* SPIRALED by blisterpop, after MONSUN by swtdr34mz: ein monophoner Synth für das M-VAVE FM-1 (auf fm1-base) nach dem Konzept des Dreadbox Typhon.
  * Dieser Header ist die App-Hälfte des Vertrags mit der Plattform (device/unity.c, host/plat_host.c). */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
 
-#define APP_NAME "MONSUN"
+#define APP_NAME "SPIRALED"
 #define APP_SPLASH_RGB RGB(250, 212, 30)
-#define APP_SPLASH                       /* app_splash: MONSUNs eigener Startbildschirm */
+#define APP_SPLASH                       /* app_splash: der eigene Startbildschirm (still MONSUN's rain and swirl) */
 #define APP_BLOCK 128u                   /* Frames pro Audioblock: 2.9 ms bei 44.1 kHz (eine Tastatur: wenig Latenz) */
 #define APP_TOUCH                        /* Anschlagdynamik von den Tasten (lib/touch.h) */
 #define APP_CANVAS_PX (240u * 110u)      /* der Bildschirm in Streifen bis 110 Zeilen (das Delay braucht den Pool) */

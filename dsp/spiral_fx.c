@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – die FX nach der Stimme, in der Reihenfolge des Typhon: Hochpass und FX1 (Verzerrung), FX2 (Chorus,
- * Ensemble, Flanger), FX3 (Delay, Ping Pong, Large / Soft Reverb). Teil von monsun_core.c */
+/* SPIRAL – die FX nach der Stimme, in der Reihenfolge des Typhon: Hochpass und FX1 (Verzerrung), FX2 (Chorus,
+ * Ensemble, Flanger), FX3 (Delay, Ping Pong, Large / Soft Reverb). Teil von spiral_core.c */
 
 static const int COMB_L[6] = {1116, 1188, 1277, 1356, 1422, 1491}, AP_L[4] = {556, 441, 341, 225};
 #define SPREAD 23

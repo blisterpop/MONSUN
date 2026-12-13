@@ -1,5 +1,5 @@
-# SPIRAL in the host simulator:
-#   X0X_FONTSET=terminus python3 fm1-base/tools/build.py . --host, then build/host/spiral_host tests/basic.txt build/host
+# SPIRALED in the host simulator:
+#   X0X_FONTSET=terminus python3 fm1-base/tools/build.py . --host, then build/host/spiraled_host tests/basic.txt build/host
 splashshot splash.png
 wait 400
 shot intro1.png

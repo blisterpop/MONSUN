@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – kleine DSP-Helfer: günstig auf dem FM-1 (keine libm-Aufrufe im Audio-Pfad) */
+/* SPIRAL – kleine DSP-Helfer: günstig auf dem FM-1 (keine libm-Aufrufe im Audio-Pfad) */
 #pragma once
 #include <stdint.h>
 

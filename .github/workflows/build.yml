@@ -1,6 +1,6 @@
-# SPIRAL (fork of MONSUN): builds the firmware (.fwsc) on GitHub's machines, which can reach JieLi's toolchain server,
+# SPIRALED (fork of MONSUN): builds the firmware (.fwsc) on GitHub's machines, which can reach JieLi's toolchain server,
 # and the .rfm1 (the same app for host apps: RemoteFM1, FM-1Ception) in the emulator job.
-# Result: Actions tab > the run > "Artifacts" > spiral-firmware and spiral-rfm1.
+# Result: Actions tab > the run > "Artifacts" > spiraled-firmware and spiraled-rfm1.
 # Releases happen ONLY when a tag v* is pushed by hand. (MONSUN's automatic release on a raised VERSION, and its
 # auto-merge / auto-release workflows, are removed in this fork: every change is checked before it is merged.)
 name: Build firmware
@@ -36,7 +36,7 @@ jobs:
         continue-on-error: true      # a failing test is shown in the log but does not stop the firmware build
         run: |
           python3 fm1-base/tools/build.py . --host
-          for t in basic pages speed stress midi; do build/host/spiral_host tests/$t.txt build/host; done
+          for t in basic pages speed stress midi; do build/host/spiraled_host tests/$t.txt build/host; done
 
       - name: JieLi toolchain
         run: fm1-base/tools/get_toolchain.sh "$HOME/.jieli"
@@ -78,7 +78,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: spiral-firmware
+          name: spiraled-firmware
           path: |
             build/*.fwsc
             build/*.bin
@@ -96,7 +96,7 @@ jobs:
 
 
   emulator:
-    # MONSUN in the browser: tools/build.py --web (Emscripten), the page and app.wasm in build/emu
+    # SPIRALED in the browser: tools/build.py --web (Emscripten), the page and app.wasm in build/emu
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -124,13 +124,13 @@ jobs:
           mkdir -p _site
           cp -r build/emu _site/emu
           cp -r web/words _site/words          # the screen reader's words (the page reads ../words/)
-          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>SPIRAL</title>' \
-            '<meta http-equiv="refresh" content="0; url=emu/"><a href="emu/">SPIRAL in the browser</a>' > _site/index.html
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>SPIRALED</title>' \
+            '<meta http-equiv="refresh" content="0; url=emu/"><a href="emu/">SPIRALED in the browser</a>' > _site/index.html
           ls -la _site _site/emu
 
       - uses: actions/upload-artifact@v4
         with:
-          name: spiral-rfm1
+          name: spiraled-rfm1
           path: |
             build/rfm1/*.rfm1
             build/*.rfm1

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – die 16 Werks-Presets: Klang und Modulatoren (SPIRAL: no sequences). Teil von monsun_core.c
+/* SPIRAL – die 16 Werks-Presets: Klang und Modulatoren (SPIRAL: no sequences). Teil von spiral_core.c
  *
  * Spickzettel (alle Werte 0..127):
  *   WAVE      0 TRI, 18 SAW, 36 2 SAW, 54 SAW+SQR, 73 2 SQR, 91 PULSE, 109 FM SOFT, 127 FM HARD

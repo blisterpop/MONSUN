@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – die drei Modulatoren M1..M3, wie am Typhon: je eine Quelle (LFO, Hüllkurve, Zufall, Step-Sequencer)
- * und ein eigener LVL zu jedem Ziel. Sie rechnen alle 8 Samples. Teil von monsun_core.c */
+/* SPIRAL – die drei Modulatoren M1..M3, wie am Typhon: je eine Quelle (LFO, Hüllkurve, Zufall, Step-Sequencer)
+ * und ein eigener LVL zu jedem Ziel. Sie rechnen alle 8 Samples. Teil von spiral_core.c */
 
 static float rnd_bip(uint32_t *s)
 {

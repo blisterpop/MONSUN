@@ -4,8 +4,8 @@
  * with the Max device's reference render (spiral_v04_ref.py). Two files:
  *   spiral_open.wav  the ladder wide open, no filter EG, Max-like envelope (A 91 ms, R 40 ms, full sustain), no FX
  *   spiral_init.wav  the INIT sound as it is (MONSUN's filter and envelopes on the Spiral voice)
- * cc -O2 -Idsp dsp/monsun_core.c tools/spiral_render.c -lm -o spiral_render && ./spiral_render out/ */
-#include "monsun_core.h"
+ * cc -O2 -Idsp dsp/spiral_core.c tools/spiral_render.c -lm -o spiral_render && ./spiral_render out/ */
+#include "spiral_core.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – Noten, der Takt (intern oder MIDI-Clock) und die Schnittstelle. Teil von monsun_core.c
+/* SPIRAL – Noten, der Takt (intern oder MIDI-Clock) und die Schnittstelle. Teil von spiral_core.c
  * (SPIRAL: MONSUN's 32-step note sequencer is removed; the tempo stays for the synced modulators and the delay) */
 
 void mn_init(mn_engine *e, float sr, mn_patch *pt)
