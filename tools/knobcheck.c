@@ -8,7 +8,7 @@
 
 #define SR 44100
 static int16_t DL[MN_DLY_FRAMES], DR[MN_DLY_FRAMES];
-static float CHO[MN_CHO_FRAMES], REV[MN_REV_FLOATS], WIDE[MN_WIDE_FRAMES];
+static float CHO[MN_CHO_FRAMES], REV[MN_REV_FLOATS];
 static mn_engine E;
 static mn_patch P;
 
@@ -20,7 +20,7 @@ static void measure(const mn_patch *src, int seq, double *db, double *hi, double
     float pl = 0;
     P = *src;
     mn_init(&E, SR, &P);
-    mn_fx_memory(&E, DL, DR, CHO, REV, WIDE);
+    mn_fx_memory(&E, DL, DR, CHO, REV);
     if (seq)
         mn_play(&E, 1);
     else

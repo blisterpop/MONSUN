@@ -35,7 +35,7 @@ static void write_wav(const char *path, const float *d, int frames)
 }
 
 static int16_t DL[MN_DLY_FRAMES], DR[MN_DLY_FRAMES];
-static float CHO[MN_CHO_FRAMES], REV[MN_REV_FLOATS], WIDE[MN_WIDE_FRAMES];
+static float CHO[MN_CHO_FRAMES], REV[MN_REV_FLOATS];
 static mn_engine E;
 static mn_patch P;
 
@@ -52,7 +52,7 @@ int main(int argc, char **argv)
         char path[512];
         mn_preset(&P, pr);
         mn_init(&E, SR, &P);
-        mn_fx_memory(&E, DL, DR, CHO, REV, WIDE);
+        mn_fx_memory(&E, DL, DR, CHO, REV);
         /* Presets mit Sequenz: der Sequencer läuft; die anderen: drei gehaltene Noten nacheinander */
         if (pr == 3 || pr == 4 || pr == 5 || pr == 6 || pr == 10 || pr == 11 || pr == 12 || pr == 15) {
             static const int NOTES[3] = {48, 55, 60};

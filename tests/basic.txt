@@ -112,13 +112,9 @@ tap GLO
 wait 30
 expect page 16
 shot glo.png
-# HOLD: ARP
+# (SPIRAL: no HOLD) ARP outside the SEQ pages does nothing, the page stays
 tap ARP
 wait 30
-expect hold 1
 expect page 16
-tap ARP
-wait 30
-expect hold 0
 wait 2000
 expect dirty 0
