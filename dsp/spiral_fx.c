@@ -165,6 +165,8 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     int hold = 1 + (int)(gn * 31.0f);                       /* CRUSH: die Samplerate bis 1/32 */
     /* der Hochpass (nach dem VCA, vor den FX; die Koeffizienten einmal pro Block) */
     float hp_oct = (e->u_hp > 0.0f || md[D_HPF] != 0.0f) ? mn_clamp(e->u_hp + md[D_HPF] * 5.0f, 0.0f, 10.0f) : 0.0f;
+    if (e->u_ftype == FT_MS20)           /* SPIRALED: MS-20 has the high pass inside the filter (spiral_voice.c) */
+        hp_oct = 0.0f;
     float hf = 0.0f, hq = 0.0f;
     /* FX2 */
     int x2 = mn_list_index(P_X2TYPE, p[P_X2TYPE]);

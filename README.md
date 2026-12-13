@@ -12,7 +12,7 @@ Unofficial, and a work in progress: no sequencer, no drum machine, made to be pl
 Spiral, as in the Max device (v0.4): three raw saws at the note (no band-limiting, the grit is wanted), one of them
 multiplied by a **logarithmic spiral**, cos(2πx)·e^(2x) (one coordinate of a spiral whose radius grows about 7.4 times
 per turn), and the result run through a biquad filter whose own
-coefficients are driven by audio. Then a hard clip, and from there into MONSUN's ladder.
+coefficients are driven by audio. Then a hard clip, and from there into the filter.
 
 | Knob | What it does |
 | --- | --- |
@@ -27,8 +27,27 @@ February 2025.
 The defaults are the knobs in Jimmy's `Spiral-A` Live set (59 %, 2.9, 685 Hz, 71 Hz). **VCO LVL** sets how hard the
 clipped Spiral drives the filter.
 
-The filter is MONSUN's 24 dB **ladder low-pass** (after Antti Huovilainen), four saturating stages at twice the sample
-rate; it self-oscillates and tracks the keys. Two ADSRs, for the filter and the amp; **FILTER TIME** and **AMP TIME**
+## The filters
+
+**ALGORITHM** picks the filter, on any page (its name shows big); so does FILTER on PANEL 2 (CC 113). **SEQ** opens
+the **CHARACTER** page, whose knobs follow the filter; SEQ again goes back. All four run at twice the sample rate and
+track the keys; CUTOFF, RESON, the filter EG and the modulators work the same on each. The three new ones were written
+for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay feedback); no code was copied.
+
+| Filter | What it is | CHARACTER: K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- | --- |
+| **LADDER** | MONSUN's 24 dB ladder low-pass (after Antti Huovilainen): four saturating stages; self-oscillates | DRIVE | SLOPE (24 .. 12 dB) | BASS | |
+| **MS-20** | A 12 dB low-pass whose resonance runs through a clipping feedback path, so it screams near the top; it takes HP CUT / HP RES as its own resonant high-pass in front (which screams too) | DRIVE | HP CUT | HP RES | BITE |
+| **SVF** | A clean 12 dB state-variable filter; never self-oscillates | DRIVE | MORPH (LP, BP, HP) | | |
+| **DIODE** | A diode ladder, TB-303 style: four stages that load each other, a soft slope and a rounder resonance | DRIVE | BASS | | |
+
+**DRIVE** pushes the filter's input (x0.2 .. x5.6, x1 in the middle); below x1 it is cleaner, above rougher, at about
+the same level. **BASS** gives back the low end that resonance takes away. **BITE** makes the MS-20's clipping harder
+and lopsided. The defaults leave the LADDER exactly as it was.
+
+## Envelopes and the rest
+
+Two ADSRs, for the filter and the amp; **FILTER TIME** and **AMP TIME**
 scale a whole envelope, up to 10 times slower or 6 times faster. Glide (always, or AUTO: only legato), legato, VCF FFM,
 velocity to cutoff and level.
 
@@ -59,7 +78,7 @@ nothing: there is nothing to start.
 
 ## The effects
 
-A 2-pole **high-pass** (HP CUT on the filter page), then
+A 2-pole **high-pass** (HP CUT on the filter page; with the MS-20 it moves inside the filter), then
 
 - **FX1** HARD CLIP, FOLDBACK, S-CURVE, TRI CLIP, SHRED, BIT CRUSH: GAIN, LVL, MIX (for the crusher: RATE, BITS)
 - **FX2** CHORUS, ENSEMBLE, FLANGER: DEPTH, SPD, MIX; WIDTH and FEED on FX MORE
@@ -71,7 +90,8 @@ A 2-pole **high-pass** (HP CUT on the filter page), then
 | Button | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
 | HOME | **PANEL** | BLEND | JUICE | SPIN | WARP |
-| HOME again | **PANEL 2** | FILTER TIME | AMP TIME | VCO LVL | |
+| HOME again | **PANEL 2** | FILTER TIME | AMP TIME | VCO LVL | FILTER |
+| SEQ | **CHARACTER** (SEQ again: back) | DRIVE | (by filter) | (by filter) | (by filter) |
 | SEL | **FILTER** | CUTOFF | RESON | EG LEVEL | HP CUT |
 | ENV | **FILTER EG** (ENV again: **AMP EG**) | ATTACK | DECAY | SUSTAIN | RELEASE |
 | LFO | **M1**, **M1 DEST**, **M2**, **M2 DEST**, **M3**, **M3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / RATE (STEP) |
@@ -90,7 +110,9 @@ A 2-pole **high-pass** (HP CUT on the filter page), then
 | SAVE | Save: PRESET picks the slot, SAVE again saves (any other button cancels) |
 | REC | Held 1 s: the factory preset |
 | OCT- / OCT+ | The keys' octave |
-| ALGORITHM, SEQ, PLAY, ARP | Free (MONSUN's STORM, sequencer, GROOVE and HOLD are gone) |
+| ALGORITHM | The filter: LADDER, MS-20, SVF, DIODE, on every page |
+| SEQ | The filter's CHARACTER page, and back |
+| PLAY, ARP | Free (MONSUN's STORM, sequencer, GROOVE and HOLD are gone) |
 
 The sound you are working on saves itself once no note is sounding; the slots only with SAVE. The 16 factory presets
 are still MONSUN's (MONSUN, DARKSUB, ACIDRN, ...), played through Spiral; SPIRALED's own come later.
@@ -115,7 +137,10 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | FX2 ENHANCE | 60 | 61 | 62 | 63 |
 | FX3 REFLECT | 102 | 103 | 104 | 105 |
 | FX MORE | 106 | 107 | 108 | 109 |
-| PANEL 2 | 110 | 111 | 112 | |
+| PANEL 2 | 110 | 111 | 112 | 113 (FILTER) |
+| CHARACTER | 114 (DRIVE) | 115 | 116 | 117 |
+
+CC 115–117 follow the filter, as the knobs do: LADDER SLOPE, BASS; MS-20 HP CUT, HP RES, BITE; SVF MORPH; DIODE BASS.
 
 **PROGRAM CHANGE** 0..15 picks the slot. The pages that only pick (M DEST, GLOBAL, SETTINGS) are left out, so SYNC and
 the STEP RATE have no CC.
@@ -127,7 +152,8 @@ the STEP RATE have no CC.
     cc -O2 -Idsp dsp/spiral_core.c tools/render_demo.c -lm -o render_demo && ./render_demo .
     cc -O2 -Idsp dsp/spiral_core.c tools/spiral_render.c -lm -o spiral_render && ./spiral_render .
 
-`render_demo` plays every preset; `spiral_render` plays the `Spiral-A` clip for comparison with the Max device;
+`render_demo` plays every preset; `spiral_render` plays the `Spiral-A` clip for comparison with the Max device, and
+through each filter (`filter_*.wav`);
 `tools/knobcheck.c` turns every parameter from one end to the other and measures what changes.
 
 ## Building

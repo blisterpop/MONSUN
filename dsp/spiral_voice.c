@@ -90,6 +90,109 @@ static inline void ladder_coefs(float fc, float res, float os_inv, float *g, flo
     *k = 4.1f * res * acr;
 }
 
+/* ==== SPIRALED (phase 3): the other three filters. Written for SPIRALED by blisterpop from the methods in Vadim
+ * Zavalishin, "The Art of VA Filter Design" (topology-preserving transform, zero-delay feedback); no code copied.
+ * All run inside the same 2x oversampling as the ladder; coefficients every two samples, like the ladder's. ==== */
+
+/* tan(pi * x) for 0 < x <= 0.45 (x = cutoff / sample rate): the TPT integrator gain, prewarped at the cutoff */
+static inline float tpt_g(float x)
+{
+    float w = MN_PI * mn_clamp(x, 1e-5f, 0.45f);
+    return mn_sin(w) / mn_sin(0.5f * MN_PI - w);
+}
+
+/* MS-20: its resonance comes from a feedback path that clips (diodes). BITE: from the soft tanh-like knee towards a
+ * harder, lopsided clip (the negative side clips first), so the screaming resonance grows rougher harmonics. */
+static inline float ms_clip(float x, float bite)
+{
+    float a = x < 0.0f ? 1.0f + 0.6f * bite : 1.0f, h = mn_clamp(x * a, -1.0f, 1.0f);
+    return ((1.0f - bite) * mn_soft(x * a) + bite * h) / a;
+}
+
+/* a 2-pole TPT state-variable filter whose resonance is fed back through ms_clip: the damping is 2 - k * gam, where
+ * gam (how much the clip gives back, 1 when quiet) is taken from the previous sample, so the zero-delay solution stays
+ * a single division. k above 2 makes it oscillate, and the clip holds the oscillation (the MS-20's scream).
+ * hp: 1 = the high-pass output (MS-20's HPF), 0 = the low-pass output */
+static inline float ms_run(mn_svf *f, float x, float g, float k, float bite, int hp)
+{
+    float r2 = 2.0f - k * f->gam, h, v, bp, lp;
+    h = (x - (r2 + g) * f->s1 - f->s2) / (1.0f + g * (r2 + g));
+    v = g * h;
+    bp = v + f->s1;
+    f->s1 = bp + v;
+    v = g * bp;
+    lp = v + f->s2;
+    f->s2 = lp + v;
+    f->gam = mn_abs(bp) > 1e-4f ? ms_clip(bp, bite) / bp : 1.0f;
+    return hp ? h : lp;
+}
+
+/* SVF: the clean 2-pole state-variable filter (no oscillation), MORPH fades LP -> BP -> HP. r2 = 2R (damping),
+ * inv = 1 / (1 + g (2R + g)), both from svf_coefs */
+static inline float svf_run(mn_svf *f, float x, float g, float r2, float inv, float morph)
+{
+    float h = (x - (r2 + g) * f->s1 - f->s2) * inv, v, bp, lp, m;
+    v = g * h;
+    bp = v + f->s1;
+    f->s1 = bp + v;
+    v = g * bp;
+    lp = v + f->s2;
+    f->s2 = lp + v;
+    bp *= 1.0f + 0.5f * r2;              /* BP as loud as LP and HP, open or resonant */
+    m = morph * 2.0f;
+    return m < 1.0f ? lp + (bp - lp) * m : bp + (h - bp) * (m - 1.0f);
+}
+
+/* DIODE: the diode ladder (TB-303 style). Four stages that load each other, so the slope bends softly from 6 to
+ * 24 dB/oct and the resonance is rounder than the ladder's. Linear model (unit cutoff):
+ *   y1' = u - 2y1 + y2,  y2' = y1 - 2y2 + y3,  y3' = y2 - 2y3 + y4,  y4' = y3 - y4,  u = x - k y4
+ * (H(s) = 1 / (s^4 + 7s^3 + 15s^2 + 10s + 1); its resonance peak is at 1.1958 x the unit and it oscillates at k = 18.4).
+ * With TPT integrators y = g v + s the four equations are one linear system M y = s + g x e1; diode_coefs inverts M
+ * when the cutoff or resonance changes, so each sample is a matrix product. The input saturates (DRIVE). */
+#define DIODE_PEAK 1.1958f
+#define DIODE_FC 1.0f                    /* where its peak sits against the CUTOFF knob */
+#define FT_GAIN_MS20 0.7f              /* (measured against the ladder: CUTOFF 80/110, RESONANCE 0..80) */
+#define FT_GAIN_SVF 0.7f
+#define FT_GAIN_DIODE 2.0f             /* the diode ladder passes less: its stages load each other */
+static void diode_coefs(mn_diode *d, float g, float k)
+{
+    float a[4][8];
+    int r, c, i;
+    for (r = 0; r < 4; r++)
+        for (c = 0; c < 8; c++)
+            a[r][c] = (c == r || c == r + 4) ? 1.0f : 0.0f;
+    a[0][0] += 2.0f * g; a[1][1] += 2.0f * g; a[2][2] += 2.0f * g; a[3][3] += g;
+    a[0][1] = a[1][0] = a[1][2] = a[2][1] = a[2][3] = a[3][2] = -g;
+    a[0][3] = g * k;                     /* the feedback: u = x - k y4 */
+    for (c = 0; c < 4; c++) {            /* Gauss-Jordan; the pivots stay >= 1 (checked for g up to 20, k up to 18) */
+        float p = 1.0f / a[c][c];
+        for (i = 0; i < 8; i++)
+            a[c][i] *= p;
+        for (r = 0; r < 4; r++)
+            if (r != c) {
+                float f = a[r][c];
+                for (i = 0; i < 8; i++)
+                    a[r][i] -= f * a[c][i];
+            }
+    }
+    for (r = 0; r < 4; r++) {
+        for (c = 0; c < 4; c++)
+            d->m[r * 4 + c] = a[r][c + 4];
+        d->c[r] = g * a[r][4];           /* the input enters stage 1 */
+    }
+}
+static inline float diode_run(mn_diode *d, float x)
+{
+    const float *m = d->m;
+    float *s = d->s, y[4];
+    int r;
+    for (r = 0; r < 4; r++)
+        y[r] = m[r * 4] * s[0] + m[r * 4 + 1] * s[1] + m[r * 4 + 2] * s[2] + m[r * 4 + 3] * s[3] + d->c[r] * x;
+    for (r = 0; r < 4; r++)
+        s[r] = 2.0f * y[r] - s[r];       /* the TPT integrator's state: s = y + g v */
+    return y[3];
+}
+
 /* der Halbband-Dezimierer (2x Oversampling zurück), aus RAND */
 #define HB_N 23
 static const float HB_H[6] = {0.003001f, -0.011798f, 0.033245f, -0.084613f, 0.310479f, 0.499918f};
@@ -237,6 +340,30 @@ static void voice_update(mn_engine *e)
     e->u_sspin = mn_spin_hz(p[P_SSPIN]);
     e->u_swarp = mn_warp_hz(p[P_SWARP]);
     spiral_coefs(e);
+    {   /* SPIRALED: the filter; a newly picked filter starts from silence */
+        int ft = mn_list_index(P_FTYPE, p[P_FTYPE]);
+        if (ft != e->u_ftype) {
+            mn_ladder z0 = {0};
+            mn_svf z1 = {0, 0, 1.0f};
+            mn_diode *dd = &e->dio;
+            int i;
+            e->vcf = z0;
+            e->ms_lp = e->ms_hp = e->svf = z1;
+            for (i = 0; i < 4; i++)
+                dd->s[i] = 0.0f;
+            e->u_ftype = ft;
+        }
+        e->u_drive = mn_drive(p[P_FDRIVE]);
+        {    /* DRIVE's make-up gain (measured): below x1 almost all of the lost level is given back (cleaner, as loud),
+             * above x1 a quarter of it (louder and rougher, not much louder) */
+            float o = ((float)p[P_FDRIVE] - 64.0f) * (2.5f / 64.0f);
+            e->u_dmake = mn_exp2(-o * (o < 0.0f ? 0.85f : 0.25f));
+        }
+        e->u_slope = nrm(p[P_FSLOPE]);
+        e->u_bassf = mn_bassf(p[P_FBASS]);
+        e->u_bite = nrm(p[P_FBITE]);
+        e->u_morph = nrm(p[P_FMORPH]);
+    }
     e->u_hp = p[P_HPCUT] ? 0.01f + nrm(p[P_HPCUT]) * 10.0f : 0.0f;    /* 0: aus; sonst 20 Hz * 2^u (bis 7 kHz) */
     e->u_hpq = nrm(p[P_HPRES]);
     adsr_set(&e->fe, p[P_FA], p[P_FD], p[P_FS], p[P_FR], time_scale(bipn(p[P_FTIME])), e->sr);
@@ -293,8 +420,17 @@ static void voice_render(mn_engine *e, float *out, int n)
         int j, c = n - i < 8 ? n - i : 8;
         const float *md = e->md;
         float pitch, f1, cut, res, ffm, amp_base, velg, egl, comp = 1.0f, g = 0.0f, k = 0.0f;
-        float mixg;
+        float mixg, r2 = 2.0f, inv = 1.0f, gh = 0.0f, kh = 0.0f, drv = e->u_drive, outg;
+        int ft = e->u_ftype, hp_on = 0;
         mods_run(e, c);
+        {   /* SPIRALED: the new filters' states, tiny values to 0 (no denormals) */
+            float *z[10] = {&e->ms_lp.s1, &e->ms_lp.s2, &e->ms_hp.s1, &e->ms_hp.s2, &e->svf.s1, &e->svf.s2,
+                            e->dio.s, e->dio.s + 1, e->dio.s + 2, e->dio.s + 3};
+            int q;
+            for (q = 0; q < 10; q++)
+                if (mn_abs(*z[q]) < 1e-15f)
+                    *z[q] = 0.0f;
+        }
         /* Glide, einmal pro Stück */
         e->pitch = e->pitch_to + (e->pitch - e->pitch_to) * e->glide_coef;
         pitch = e->pitch + e->bend + md[D_CV] * 24.0f;
@@ -313,6 +449,20 @@ static void voice_render(mn_engine *e, float *out, int n)
         res = mn_clamp(e->u_res + md[D_RES], 0.0f, 1.0f);
         ffm = mn_clamp(e->u_ffm + md[D_FFM], 0.0f, 1.0f) * 3.5f;
         velg = 1.0f - e->u_velvca + e->u_velvca * e->vel;
+        /* SPIRALED: MS-20 takes HP CUT / HP RES into itself (its own resonant high pass before the low pass, which
+         * can scream at the top of HP RES); the high pass before the FX then stays out (spiral_fx.c) */
+        if (ft == FT_MS20 && (e->u_hp > 0.0f || md[D_HPF] != 0.0f)) {
+            float ho = mn_clamp(e->u_hp + md[D_HPF] * 5.0f, 0.0f, 10.0f);
+            if (ho > 0.0f) {
+                hp_on = 1;
+                gh = tpt_g(mn_clamp(20.0f * mn_exp2(ho), 20.0f, fmax) / (e->sr * (float)os));
+                kh = 2.15f * e->u_hpq;
+            }
+        }
+        /* each filter's loudness, so that switching keeps the level (measured, see the Phase 3 log); DRIVE above x1
+         * is given back halfway */
+        outg = ft == FT_LADDER ? 1.0f : ft == FT_MS20 ? FT_GAIN_MS20 : ft == FT_SVF ? FT_GAIN_SVF : FT_GAIN_DIODE;
+        outg *= e->u_dmake;
         amp_base = e->u_vca * 1.15f;
         for (j = 0; j < c; j++) {
             float fe = adsr_run(&e->fe), ae = adsr_run(&e->ae), amp, y = 0.0f, ya = 0.0f;
@@ -322,13 +472,49 @@ static void voice_render(mn_engine *e, float *out, int n)
             if (!(j & 1)) {                  /* der Filter alle zwei Samples neu (22 kHz Steuerrate) */
                 float fc = 20.0f * mn_exp2(cut + egl * fe + ffm * tri2);
                 fc = mn_clamp(fc, 15.0f, fmax);
-                ladder_coefs(fc / e->sr, res, 1.0f / (float)os, &g, &k);
-                comp = 1.0f + k * 0.12f;
+                switch (ft) {
+                case FT_MS20:
+                    g = tpt_g(fc / (e->sr * (float)os));
+                    k = 2.15f * res;     /* oscillates from about 93 % RESONANCE */
+                    comp = 1.0f;
+                    break;
+                case FT_SVF:
+                    g = tpt_g(fc / (e->sr * (float)os));
+                    r2 = 2.0f * mn_clamp(1.0f - 0.94f * res, 0.06f, 1.0f);   /* Q up to ~8; it never oscillates */
+                    inv = 1.0f / (1.0f + g * (r2 + g));
+                    comp = 1.0f;
+                    break;
+                case FT_DIODE:
+                    g = tpt_g(fc * DIODE_FC / (e->sr * (float)os)) * (1.0f / DIODE_PEAK);
+                    k = 17.0f * res;     /* 92 % of where it would oscillate */
+                    diode_coefs(&e->dio, g, k);
+                    comp = 1.0f + k * e->u_bassf;
+                    break;
+                default:
+                    ladder_coefs(fc / e->sr, res, 1.0f / (float)os, &g, &k);
+                    comp = 1.0f + k * e->u_bassf;   /* (BASS 64 = MONSUN's 0.12) */
+                    break;
+                }
             }
             for (sub = 0; sub < os; sub++) {
                 /* SPIRAL replaces MONSUN's two VCOs, WAVE and STORM's copies: its sample, held for both
                  * oversampled steps (a zero-order hold, like the original running at the base rate) */
-                y = ladder_run(&e->vcf, spv * mixg * comp * 1.6f + 1e-9f, g, k);   /* (+1e-9: keine Denormals) */
+                float xin = spv * mixg * comp * 1.6f * drv + 1e-9f;   /* (+1e-9: keine Denormals) */
+                switch (ft) {
+                case FT_MS20:
+                    xin = mn_soft(xin);
+                    if (hp_on)
+                        xin = ms_run(&e->ms_hp, xin, gh, kh, e->u_bite, 1);
+                    y = ms_run(&e->ms_lp, xin, g, k, e->u_bite, 0);
+                    break;
+                case FT_SVF: y = svf_run(&e->svf, mn_soft(xin), g, r2, inv, e->u_morph); break;
+                case FT_DIODE: y = diode_run(&e->dio, mn_soft(xin)); break;
+                default:
+                    y = ladder_run(&e->vcf, xin, g, k);
+                    y += (e->vcf.s1 - y) * e->u_slope;   /* SLOPE: from the 4th stage (24 dB) to the 2nd (12 dB) */
+                    break;
+                }
+                y *= outg;
                 if (!sub)
                     ya = y;
             }
