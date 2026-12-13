@@ -89,7 +89,6 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"Sequence Divisions", "DVS", 7, MK_LIST, MN_NDVS, DVS_NAME},
     {"Sequence Probability", "PROB", 127, MK_UNI, 0, 0},
     {"Sequence Swing", "SWING", 0, MK_UNI, 0, 0},
-    {"Storm", "STORM", 0, MK_UNI, 0, 0},
     /* SPIRAL: defaults = Jimmy's saved knobs in Spiral-A.als (Blend 0.59, Juice 2.87, Spin 685 Hz, Warp 70.9 Hz) */
     {"Spiral Blend", "BLEND", 75, MK_UNI, 0, 0},
     {"Spiral Juice", "JUICE", 73, MK_UNI, 0, 0},

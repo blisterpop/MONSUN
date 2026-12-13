@@ -69,7 +69,7 @@ static const lv_t LV_BELLS[] = {{0, D_WAVE, 50}};
 static const pv_t PV_LEAD[] = {
     {P_WAVE, 54}, {P_TUNE2, 106}, {P_CUTOFF, 80}, {P_RESON, 48}, {P_EGLVL, 90}, {P_FD, 66}, {P_FS, 70},
     {P_AA, 20}, {P_AD, 70}, {P_AS, 110}, {P_AR, 58}, {P_GLIDE, 52}, {P_GMODE, 127}, {P_X3TYPE, 0},
-    {P_X3P1, 82}, {P_X3P2, 92}, {P_X3FEED, 50}, {P_X3MIX, 32}, {P_X3SYNC, 127}, {P_STORM, 60},
+    {P_X3P1, 82}, {P_X3P2, 92}, {P_X3FEED, 50}, {P_X3MIX, 32}, {P_X3SYNC, 127},
     {M(0, MO_LRATE), 90}, {M(0, MO_LFADE), 100}, {M(0, MO_SYNC), 42}};
 static const lv_t LV_LEAD[] = {{0, D_CV, 72}};
 
@@ -77,7 +77,7 @@ static const lv_t LV_LEAD[] = {{0, D_CV, 72}};
 static const pv_t PV_PAD[] = {
     {P_WAVE, 36}, {P_TUNE2, 76}, {P_CUTOFF, 66}, {P_RESON, 30}, {P_EGLVL, 80}, {P_FA, 80}, {P_FD, 90},
     {P_FS, 60}, {P_FR, 95}, {P_AA, 85}, {P_AD, 80}, {P_AS, 120}, {P_AR, 98}, {P_X2TYPE, 64}, {P_X2MIX, 75},
-    {P_X2SPD, 40}, {P_X3TYPE, 85}, {P_X3P2, 120}, {P_X3FEED, 100}, {P_X3MIX, 60}, {P_STORM, 95},
+    {P_X2SPD, 40}, {P_X3TYPE, 85}, {P_X3P2, 120}, {P_X3FEED, 100}, {P_X3MIX, 60},
     {M(0, MO_LRATE), 30}};
 static const lv_t LV_PAD[] = {{0, D_CUT, 80}, {0, D_WAVE, 70}};
 
@@ -117,14 +117,14 @@ static const uint8_t GT_RAIN[16] = {30, 0, 30, 30, 0, 30, 0, 30, 30, 30, 0, 30, 
 static const pv_t PV_CYCLONE[] = {
     {P_WAVE, 36}, {P_TUNE2, 70}, {P_CUTOFF, 76}, {P_RESON, 55}, {P_EGLVL, 74}, {P_AA, 40}, {P_AS, 120},
     {P_AR, 80}, {P_X2TYPE, 127}, {P_X2MIX, 70}, {P_X2SPD, 20}, {P_X2FEED, 110}, {P_X3TYPE, 127},
-    {P_X3FEED, 80}, {P_X3MIX, 40}, {P_STORM, 127}, {M(1, MO_LWAVE), 95}, {M(1, MO_LRATE), 38}};
+    {P_X3FEED, 80}, {P_X3MIX, 40}, {M(1, MO_LWAVE), 95}, {M(1, MO_LRATE), 38}};
 static const lv_t LV_CYCLONE[] = {{1, D_WAVE, 92}, {1, D_CUT, 74}};
 
 /* 12 LOW PRESSURE: Drone; drei langsame Modulatoren auf Filter, Welle und Filter-FM */
 static const pv_t PV_DRONE[] = {
     {P_WAVE, 73}, {P_TUNE2, 101}, {P_CUTOFF, 52}, {P_RESON, 70}, {P_EGLVL, 64}, {P_FFM, 20}, {P_AA, 90},
     {P_AS, 127}, {P_AR, 104}, {P_X2TYPE, 64}, {P_X2MIX, 50}, {P_X3TYPE, 85}, {P_X3P1, 70}, {P_X3P2, 127},
-    {P_X3FEED, 110}, {P_X3MIX, 70}, {P_STORM, 70},
+    {P_X3FEED, 110}, {P_X3MIX, 70},
     {M(0, MO_LRATE), 26}, {M(1, MO_LRATE), 18}, {M(2, MO_MODE), 85},
     {M(2, MO_RRATE), 30}, {M(2, MO_RLAG), 110}};
 static const lv_t LV_DRONE[] = {{0, D_CUT, 90}, {1, D_WAVE, 84}, {2, D_FFM, 96}};
@@ -139,7 +139,7 @@ static const lv_t LV_BRASS[] = {{0, D_CV, 70}};
 /* 14 STEP STORM: der Step-Modulator klettert durch den Filter */
 static const pv_t PV_STEP[] = {
     {P_WAVE, 40}, {P_CUTOFF, 40}, {P_RESON, 90}, {P_EGLVL, 74}, {P_AD, 70}, {P_AS, 90}, {P_AR, 40},
-    {P_X1TYPE, 51}, {P_X1MIX, 40}, {P_X3TYPE, 42}, {P_X3P1, 75}, {P_X3MIX, 30}, {P_STORM, 40}, {P_SDVS, 99},
+    {P_X1TYPE, 51}, {P_X1MIX, 40}, {P_X3TYPE, 42}, {P_X3P1, 75}, {P_X3MIX, 30}, {P_SDVS, 99},
     {M(0, MO_MODE), 127}, {M(0, MO_SCOUNT), 59}};
 static const lv_t LV_STEP[] = {{0, D_CUT, 108}};
 static const uint8_t MS_STEP[16] = {0, 30, 70, 20, 100, 50, 10, 127, 0, 40, 90, 30, 110, 60, 20, 80};
@@ -157,7 +157,7 @@ static const uint8_t NT_CRUSH[16] = {36, 36, 0, 48, 36, 0, 46, 36, 0, 36, 48, 0,
 static const pv_t PV_EYE[] = {
     {P_WAVE, 100}, {P_TUNE2, 106}, {P_CUTOFF, 82}, {P_RESON, 30}, {P_EGLVL, 74}, {P_AA, 70}, {P_AD, 85},
     {P_AS, 110}, {P_AR, 96}, {P_X2TYPE, 64}, {P_X2MIX, 60}, {P_X3TYPE, 127}, {P_X3P2, 110}, {P_X3FEED, 100},
-    {P_X3MIX, 55}, {P_STORM, 60}, {P_SDVS, 71}, {M(2, MO_MODE), 127}, {M(2, MO_SCOUNT), 25}};
+    {P_X3MIX, 55}, {P_SDVS, 71}, {M(2, MO_MODE), 127}, {M(2, MO_SCOUNT), 25}};
 static const lv_t LV_EYE[] = {{2, D_WAVE, 40}};
 static const uint8_t MS_EYE[16] = {64, 100, 30, 127, 64, 100, 30, 127, 64, 64, 64, 64, 64, 64, 64, 64};
 

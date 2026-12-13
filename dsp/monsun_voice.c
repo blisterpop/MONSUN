@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – die Stimme: zwei VCOs mit dem WAVE-Regler, der Ladder, die Hüllkurven, STORM. Teil von monsun_core.c */
+/* MONSUN – die Stimme (SPIRAL: the Spiral voice in place of the two VCOs), der Ladder, die Hüllkurven. Teil von monsun_core.c */
 
 /* ---- Oszillator: Dreieck, Säge, Rechteck, schmaler Puls (PolyBLEP); die Form stufenlos 0..3 ---- */
 static inline float blep(float t, float dt)
@@ -232,7 +232,6 @@ static void voice_update(mn_engine *e)
     e->u_glide = mn_glide_ms(p[P_GLIDE]);
     e->legato = p[P_LEGATO] >= 64;
     e->auto_glide = mn_list_index(P_GMODE, p[P_GMODE]) == 1;
-    e->u_storm = nrm(p[P_STORM]);
     e->u_sblend = nrm(p[P_SBLEND]);
     e->u_sjuice = mn_juice(p[P_SJUICE]);
     e->u_sspin = mn_spin_hz(p[P_SSPIN]);
@@ -294,7 +293,7 @@ static void voice_render(mn_engine *e, float *out, int n)
         int j, c = n - i < 8 ? n - i : 8;
         const float *md = e->md;
         float pitch, f1, cut, res, ffm, amp_base, velg, egl, comp = 1.0f, g = 0.0f, k = 0.0f;
-        float st = e->u_storm, mixg;
+        float mixg;
         mods_run(e, c);
         /* Glide, einmal pro Stück */
         e->pitch = e->pitch_to + (e->pitch - e->pitch_to) * e->glide_coef;
@@ -307,11 +306,10 @@ static void voice_render(mn_engine *e, float *out, int n)
         f1 = 440.0f * mn_exp2((pitch + md[D_CV1] * 24.0f - 69.0f) * (1.0f / 12.0f) + e->drift1);
         f1 = mn_clamp(f1, 0.0f, 0.45f * e->sr);
         mixg = e->u_vco * 0.62f;          /* (SPIRAL: VCO LEVEL = how hard the clipped Spiral drives the ladder) */
-        /* der Filter: Cutoff, Key-Track, Hüllkurve, Velocity, Modulatoren; STORM lässt ihn leicht wandern */
-        e->storm_wob += (((float)(int32_t)(e->rs >> 1) * (1.0f / 1073741824.0f)) - e->storm_wob) * 0.002f;
+        /* der Filter: Cutoff, Key-Track, Hüllkurve, Velocity, Modulatoren */
         egl = mn_clamp(e->u_egl + md[D_EGL], -1.0f, 1.0f) * 7.0f;
         cut = e->u_cut + e->u_track * (pitch - 60.0f) * (1.0f / 12.0f) + e->u_velcut * (e->vel - 0.6f)
-              + md[D_CUT] * 5.0f + st * e->storm_wob * 0.6f;
+              + md[D_CUT] * 5.0f;
         res = mn_clamp(e->u_res + md[D_RES], 0.0f, 1.0f);
         ffm = mn_clamp(e->u_ffm + md[D_FFM], 0.0f, 1.0f) * 3.5f;
         velg = 1.0f - e->u_velvca + e->u_velvca * e->vel;

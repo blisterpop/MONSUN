@@ -1,17 +1,17 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
 /* MONSUN – die FX nach der Stimme, in der Reihenfolge des Typhon: Hochpass und FX1 (Verzerrung), FX2 (Chorus,
- * Ensemble, Flanger), STORM-Breite, FX3 (Delay, Ping Pong, Large / Soft Reverb). Teil von monsun_core.c */
+ * Ensemble, Flanger), FX3 (Delay, Ping Pong, Large / Soft Reverb). Teil von monsun_core.c */
 
 static const int COMB_L[6] = {1116, 1188, 1277, 1356, 1422, 1491}, AP_L[4] = {556, 441, 341, 225};
 #define SPREAD 23
 
-void mn_fx_memory(mn_engine *e, int16_t *dl, int16_t *dr, float *cho, float *rev, float *wide)
+void mn_fx_memory(mn_engine *e, int16_t *dl, int16_t *dr, float *cho, float *rev)
 {
     mn_fx *f = &e->fx;
     int i, at = 0;
     f->ready = 0;
-    if (!dl || !dr || !cho || !rev || !wide)
+    if (!dl || !dr || !cho || !rev)
         return;
     for (i = 0; i < 12; i++) {           /* Kämme 0..5 links, 6..11 rechts (etwas länger: Stereo) */
         f->clen[i] = COMB_L[i % 6] + (i >= 6 ? SPREAD : 0);
@@ -31,12 +31,9 @@ void mn_fx_memory(mn_engine *e, int16_t *dl, int16_t *dr, float *cho, float *rev
         dl[i] = dr[i] = 0;
     for (i = 0; i < MN_CHO_FRAMES; i++)
         cho[i] = 0.0f;
-    for (i = 0; i < MN_WIDE_FRAMES; i++)
-        wide[i] = 0.0f;
     f->dl = dl;
     f->dr = dr;
     f->cho = cho;
-    f->wide = wide;
     f->ready = 1;
 }
 
@@ -176,8 +173,6 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     float fb2 = bipn(p[P_X2FEED]) * (x2 == X2_FLANGER ? 0.92f : 0.6f);
     float base = x2 == X2_FLANGER ? 0.0006f : x2 == X2_ENSEMBLE ? 0.009f : 0.007f;
     float span = x2 == X2_FLANGER ? 0.004f : x2 == X2_ENSEMBLE ? 0.003f : 0.005f;
-    /* STORM */
-    float st = e->u_storm;
     /* FX3 */
     int x3 = mn_list_index(P_X3TYPE, p[P_X3TYPE]);
     float mix3 = mn_clamp(nrm(p[P_X3MIX]) + md[D_FX3], 0.0f, 1.0f);
@@ -277,19 +272,6 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
                 L = x + (wl - x) * mix2;
                 R = x + (wr - x) * mix2;
             }
-        }
-        /* ---- STORM: ein langsam wandernder Seitenkanal macht das Bild breit ---- */
-        if (st > 0.01f) {
-            float d;
-            f->wide[f->wpos] = 0.5f * (L + R);
-            f->wph += 0.21f / sr;
-            if (f->wph >= 1.0f)
-                f->wph -= 1.0f;
-            d = ring_read(f->wide, MN_WIDE_FRAMES, f->wpos, (0.008f + 0.006f * (1.0f - 2.0f * mn_abs(f->wph - 0.5f))) * sr);
-            if (++f->wpos >= MN_WIDE_FRAMES)
-                f->wpos = 0;
-            L += st * 0.55f * d;
-            R -= st * 0.55f * d;
         }
         /* ---- FX3 ---- */
         if (mix3 > 0.001f) {

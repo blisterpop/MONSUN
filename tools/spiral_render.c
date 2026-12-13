@@ -40,7 +40,7 @@ static const float CLIP[7][3] = {{0, 1, 66}, {2, 1, 69}, {3, 1, 65}, {6, 0.5f, 6
                                  {14.75f, 0.25f, 70}};
 
 static int16_t DL[MN_DLY_FRAMES], DR[MN_DLY_FRAMES];
-static float CHO[MN_CHO_FRAMES], REV[MN_REV_FLOATS], WIDE[MN_WIDE_FRAMES];
+static float CHO[MN_CHO_FRAMES], REV[MN_REV_FLOATS];
 static mn_engine E;
 static mn_patch P;
 
@@ -70,7 +70,7 @@ static void render(const char *path, int open)
         P.p[P_AR] = 43;             /* ~40 ms */
     }
     mn_init(&E, SR, &P);
-    mn_fx_memory(&E, DL, DR, CHO, REV, WIDE);
+    mn_fx_memory(&E, DL, DR, CHO, REV);
     for (i = 0; i < frames; i += BLOCK) {
         float l[BLOCK], r[BLOCK];
         double t = (double)i / SR;

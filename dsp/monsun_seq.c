@@ -20,10 +20,6 @@ void mn_init(mn_engine *e, float sr, mn_patch *pt)
     e->sp_p3 = 0.5f;                     /* SPIRAL: saw 3 half a cycle on (the Max device's 445 Hz start) */
     for (i = 0; i < 3; i++)
         e->mod[i].rs = 0x2545F491u * (uint32_t)(i + 1) + 12345u;
-    e->dr.rs = 0x1B873593u;
-    e->dr.sc_t = 1e9f;
-    e->g_step = -1;
-    e->sc_now = 1.0f;
     e->dirty = 1;
 }
 
@@ -48,7 +44,6 @@ void mn_play(mn_engine *e, int on) { ev_push(e, on ? MEV_PLAY : MEV_STOP, 0, 0);
 void mn_continue(mn_engine *e) { ev_push(e, MEV_CONT, 0, 0); }
 void mn_midi_clock(mn_engine *e) { ev_push(e, MEV_CLOCK, 0, 0); }
 void mn_bend(mn_engine *e, int v14) { ev_push(e, MEV_BEND, v14 & 127, (v14 >> 7) & 127); }
-void mn_hold(mn_engine *e, int on) { ev_push(e, MEV_HOLD, on != 0, 0); }
 
 /* ---- Takt ---- */
 float mn_bpm(const mn_engine *e)
@@ -107,15 +102,15 @@ static void key_off(mn_engine *e, int note)
             voice_on(e, top, e->vel, 0);  /* zurück zur vorigen Taste */
         return;
     }
-    if (e->hold || e->seq_note >= 0)
-        return;                          /* HOLD: sie klingt weiter */
+    if (e->seq_note >= 0)
+        return;                          /* (the sequencer holds it) */
     voice_off(e);
 }
 
 /* ---- der Sequencer ---- */
 static void seq_release(mn_engine *e)
 {
-    if (e->seq_note >= 0 && e->nheld == 0 && !e->hold)
+    if (e->seq_note >= 0 && e->nheld == 0)
         voice_off(e);
     e->seq_note = -1;
 }
@@ -161,8 +156,6 @@ static void seq_start(mn_engine *e)
     e->ext_ticks = 0;
     e->tie_hold = 0;
     e->step_clock = step_len(e);
-    e->g_step = -1;                      /* der Groove beginnt mit der Sequenz */
-    e->g_to_next = 0.0f;
     mods_step(e, 1);
 }
 
@@ -192,8 +185,6 @@ static void clock_tick(mn_engine *e)
         int tps = 96 / mn_dvs(e);
         if (e->ext_ticks % tps == 0)
             advance(e);
-        if (e->gv && e->ext_ticks % 6 == 0)   /* der Groove: eine Sechzehntel je 6 Pulse (zählt auch aus: im Takt) */
-            groove_step(e, 0);
         e->ext_ticks++;
     }
 }
@@ -216,11 +207,6 @@ static void events(mn_engine *e)
         case MEV_CONT: e->running = 1; break;
         case MEV_CLOCK: clock_tick(e); break;
         case MEV_BEND: e->bend = (float)(((int)v->b << 7 | v->a) - 8192) / 8192.0f * e->bend_range; break;
-        case MEV_HOLD:
-            e->hold = v->a;
-            if (!e->hold && e->nheld == 0 && e->seq_note < 0)
-                voice_off(e);
-            break;
         default: break;
         }
         e->ev_r++;
@@ -254,20 +240,6 @@ void mn_render(mn_engine *e, float *l, float *r, int n)
             if (until < chunk)
                 chunk = until < 1 ? 1 : until;
         }
-        if (e->running && !e->ext && e->gv) {   /* der Groove: seine Sechzehntel, mit seinem Swing; sein Takt läuft
-                                                   * auch, wenn er aus ist: eingeschaltet setzt er im Takt ein */
-            int until;
-            if (e->g_to_next <= 0.0f) {
-                float g16 = e->sr * 15.0f / mn_bpm(e), sw = STYLES[grv_style(e)].swing;
-                groove_step(e, done);
-                e->g_to_next += g16 * ((e->g_step & 1) ? 1.0f - sw : 1.0f + sw);
-            }
-            until = (int)e->g_to_next;
-            if ((float)until < e->g_to_next)
-                until++;
-            if (until < chunk)
-                chunk = until < 1 ? 1 : until;
-        }
         if (e->gate_left > 0.0f) {       /* das Gate des Steps endet mitten im Block */
             int g = (int)e->gate_left;
             if ((float)g < e->gate_left)
@@ -278,8 +250,6 @@ void mn_render(mn_engine *e, float *l, float *r, int n)
         voice_render(e, out + done, chunk);
         if (e->running && !e->ext)
             e->to_next -= (float)chunk;
-        if (e->running && !e->ext && e->gv)
-            e->g_to_next -= (float)chunk;
         if (e->gate_left > 0.0f) {
             e->gate_left -= (float)chunk;
             if (e->gate_left <= 0.0f) {
@@ -299,11 +269,5 @@ void mn_render(mn_engine *e, float *l, float *r, int n)
         done += chunk;
     }
     fx_render(e, out, l, r, n);
-    if (e->gv && e->gv->on) /* GROOVE: die Pumpe und die Drums */
-        groove_render(e, l, r, n);
-    else {                               /* aus: die Steps zählen weiter, klingen aber nicht */
-        e->gqn = 0;
-        e->sc_now = 1.0f;
-    }
     e->counter += (uint32_t)n;
 }
