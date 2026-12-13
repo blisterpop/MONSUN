@@ -77,8 +77,13 @@ turn K4 4
 wait 30
 expect p51 64
 shot m1step_rate.png
-# SEQ, PLAY and ARP are free: the page stays
+# SEQ opens FILTER CHARACTER (page 19) and goes back again; PLAY and ARP are free: the page stays
 tap SEQ
+wait 30
+expect page 19
+tap SEQ
+wait 30
+expect page 5
 tap PLAY
 tap ARP
 wait 30

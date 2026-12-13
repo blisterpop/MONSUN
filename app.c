@@ -132,11 +132,12 @@ static void e_alloff(void)
 }
 /* ------------------------------------------------------------------ Seiten --- */
 enum { PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M1D, PG_M2, PG_M2D, PG_M3, PG_M3D, PG_SET1, PG_SET2,
-       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, NPAGES };   /* PG_MAIN2: SPIRAL's PANEL 2 */
+       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, PG_FCHAR, NPAGES };
+/* PG_MAIN2: SPIRAL's PANEL 2; PG_FCHAR: SPIRALED's FILTER CHARACTER page (SEQ) */
 static const char *const PAGE_NAME[NPAGES] = {"PANEL", "FILTER", "FILTER EG", "AMP EG", "M1", "M1 DEST", "M2",
                                               "M2 DEST", "M3", "M3 DEST", "SET", "SET 2", "FX1 DIST", "FX2 ENHANCE",
                                               "FX3 REFLECT", "FX MORE", "GLOBAL", "SETTINGS",
-                                              "PANEL 2"};
+                                              "PANEL 2", "CHARACTER"};
 
 enum { K_NONE, K_PARAM, K_LVL, K_DEST, K_MSEL, K_MVAL, K_TEMPO, K_BEND, K_MCH,
        K_TOUCH };
@@ -156,7 +157,8 @@ static const kdef PAGE_K[NPAGES][4] = {
     {{K_PARAM, P_X2WIDTH}, {K_PARAM, P_X2FEED}, {K_PARAM, P_X3FEED}, {K_PARAM, P_X3DAMP}},
     {{K_TEMPO, 0}, {K_PARAM, P_VELCUT}, {K_PARAM, P_VELVCA}, {K_PARAM, P_X3SYNC}},
     {{K_BEND, 0}, {K_MCH, 0}, {K_TOUCH, 0}, {K_NONE, 0}},
-    {{K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}, {K_PARAM, P_VCOLVL}, {K_NONE, 0}},   /* SPIRAL: PANEL 2 */
+    {{K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}, {K_PARAM, P_VCOLVL}, {K_PARAM, P_FTYPE}},   /* SPIRAL: PANEL 2 (+ FILTER) */
+    {{0}},                               /* SPIRALED: FILTER CHARACTER, by the filter type (kdef_of) */
 };
 
 enum { R_HEAD = 1, R_MID = 2, R_OLED = 4, R_ALL = 7 };   /* was neu gezeichnet wird */
@@ -168,7 +170,7 @@ static struct {
     uint32_t big_until;
     uint32_t knob_at[4], enc_at[NE];
     uint32_t keys, btn;
-    uint8_t page, redraw;
+    uint8_t page, redraw, back;          /* back: where SEQ returns to from FILTER CHARACTER */
     uint8_t intro;                       /* die Eröffnung läuft */
     uint32_t intro_at, frame;
     int32_t peak_drawn;
@@ -314,6 +316,16 @@ static kdef kdef_of(int k)
 {
     kdef d = {K_NONE, 0};
     int m = mod_of_page(ui.page);
+    if (ui.page == PG_FCHAR) {           /* SPIRALED: DRIVE, then what this filter type has */
+        static const uint8_t FK[MN_NFT][3] = {{P_FSLOPE, P_FBASS, 0}, {P_HPCUT, P_HPRES, P_FBITE},
+                                              {P_FMORPH, 0, 0}, {P_FBASS, 0, 0}};
+        int ft = mn_list_index(P_FTYPE, edit.p[P_FTYPE]);
+        d.kind = K_PARAM;
+        d.id = k ? FK[ft][k - 1] : P_FDRIVE;
+        if (!d.id)
+            d.kind = K_NONE;
+        return d;
+    }
     if (m < 0)
         return PAGE_K[ui.page][k];
     if ((ui.page - PG_M1) & 1) {         /* die Ziele: DEST, LVL, SYNC (SPIRAL: + RATE in STEP mode) */
@@ -459,6 +471,13 @@ static void val_text(kdef d, char *t)
         case P_SWARP: hz_text(mn_warp_hz(v), t); return;
         case P_SJUICE: dec1_text(mn_juice(v), t); return;
         case P_SBLEND: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
+        case P_FDRIVE: text_cat(t, "X"); dec1_text(mn_drive(v), t + 1); return;     /* SPIRALED */
+        case P_FSLOPE: int_text(24 - (v * 12 + 63) / 127, t); text_cat(t, " DB"); return;
+        case P_FBASS:
+        case P_FBITE: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
+        case P_FMORPH:
+            text_cat(t, v < 6 ? "LP" : v < 58 ? "LP-BP" : v < 70 ? "BP" : v < 122 ? "BP-HP" : "HP");
+            return;
         case P_HPCUT:
             if (!v)
                 text_cat(t, "OFF");
@@ -577,6 +596,7 @@ static int32_t knob_step(int k, int32_t e)
     case PG_MAIN:
     case PG_MAIN2: return accel(EN_K1 + k, e, 2, 4) * 5;
     case PG_FILTER:
+    case PG_FCHAR:
     case PG_FENV:
     case PG_AENV: return accel(EN_K1 + k, e, 2, 4) * 3;
     default: return accel(EN_K1 + k, e, 3, 6);
@@ -651,7 +671,8 @@ static void page_set(int pg)
 #define CQ 32
 static volatile uint32_t cq[CQ], cq_w, cq_r;
 static const uint8_t CC_PAGES[] = {PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M2, PG_M3, PG_SET1, PG_SET2,
-                                   PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_MAIN2};   /* PANEL 2: CC 110-112 */
+                                   PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_MAIN2,    /* PANEL 2: CC 110-113 */
+                                   PG_FCHAR};   /* SPIRALED: FILTER CHARACTER: CC 114-117 (what each means: kdef_of) */
 #define NCC_PAGES (int)(sizeof CC_PAGES)
 static int cc_slot(uint32_t n)           /* page-in-the-list * 4 + knob of a CC, or -1 */
 {
@@ -783,7 +804,15 @@ static void button(uint32_t i)
     case B_EDIT: page_set(ui.page == PG_SET1 ? PG_SET2 : PG_SET1); break;
     case B_FX: page_set(ui.page >= PG_FX1 && ui.page < PG_FXP ? ui.page + 1 : PG_FX1); break;
     case B_GLO: page_set(ui.page == PG_GLO1 ? PG_GLO2 : PG_GLO1); break;
-    case B_REC: ui.rec_t = plat_ms(); break;   /* 1 s halten: das Werks-Preset (SPIRAL: SEQ, PLAY, ARP are free) */
+    case B_SEQ:                          /* SPIRALED: FILTER CHARACTER, and back */
+        if (ui.page == PG_FCHAR)
+            page_set(ui.back);
+        else {
+            ui.back = ui.page;
+            page_set(PG_FCHAR);
+        }
+        break;
+    case B_REC: ui.rec_t = plat_ms(); break;   /* 1 s halten: das Werks-Preset (SPIRALED: PLAY, ARP are free) */
     case B_SAVE:
         if (!ui.saving) {
             ui.saving = 1;
@@ -844,7 +873,14 @@ static void input(void)
         hz_text(mn_cutoff_hz(edit.p[P_CUTOFF]), t);
         say_big(t, "CUTOFF");
     }
-    (void)plat_enc(EN_ALGO);              /* (SPIRAL: ALGORITHM is free; STORM is gone) */
+    if ((e = plat_enc(EN_ALGO)) != 0) {  /* SPIRALED: ALGORITHM picks the filter, on any page */
+        int i = mn_list_index(P_FTYPE, edit.p[P_FTYPE]), j = iclamp(i + (e > 0 ? 1 : -1), 0, MN_NFT - 1);
+        if (j != i) {
+            edit.p[P_FTYPE] = (uint8_t)mn_list_value(P_FTYPE, j);
+            edited();
+        }
+        say_big(MN_FT_NAME[j], "FILTER");
+    }
     if ((e = plat_enc(EN_PRESET)) != 0) {
         int s = ((ui.saving ? ui.save_slot : set.slot) + NSLOTS + (e > 0 ? 1 : NSLOTS - 1)) % NSLOTS;
         if (ui.saving) {
@@ -866,7 +902,7 @@ void app_input_only(void) { input(); }
 static void lights(void)
 {
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_SEL, B_ENV, B_ENV, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO,
-                                             B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_HOME};
+                                             B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_HOME, B_SEQ};
     uint32_t btn = 1u << PAGE_BTN[ui.page], dimb, lit = 0, k;
     if (ui.saving && (plat_ms() / 250u) & 1u)
         btn |= 1u << B_SAVE;
@@ -1044,8 +1080,8 @@ static void draw_knob(int k, int32_t cx, int32_t y, uint32_t now)
 /* ---- die Seitengruppen: kleine Leuchtpunkte, wo man in der Gruppe ist ---- */
 static void group_of(int pg, int *i, int *n)
 {
-    static const uint8_t G0[NPAGES] = {0, 0, 0, 1, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 1};
-    static const uint8_t GN[NPAGES] = {2, 1, 2, 2, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2};
+    static const uint8_t G0[NPAGES] = {0, 0, 0, 1, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 1, 0};
+    static const uint8_t GN[NPAGES] = {2, 1, 2, 2, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2, 1};
     *i = G0[pg];
     *n = GN[pg];
 }
@@ -1144,10 +1180,14 @@ static void oled_scope(void)             /* PANEL: das echte Ausgangssignal, auf
 }
 
 static void oled_filter(void)            /* die Filterkurve, wie sie gerade wirklich steht (Hüllkurve, Modulatoren, Tasten):
-                                          * sie atmet mit; wo der CUTOFF-Regler steht, zeigt eine blasse Linie */
+                                          * sie atmet mit; wo der CUTOFF-Regler steht, zeigt eine blasse Linie
+                                          * (SPIRALED: in the shape of the picked filter; a sketch, not a measurement) */
 {
     float knob = (float)edit.p[P_CUTOFF] / 127.0f, q = (float)edit.p[P_RESON] / 127.0f;
     float hp = edit.p[P_HPCUT] ? (float)edit.p[P_HPCUT] / 127.0f : 0.0f, px = 0, py = 0, fc, peak_y = 90.0f, peak_x = 14.0f;
+    int ft = mn_list_index(P_FTYPE, edit.p[P_FTYPE]);
+    float slope = ft == FT_LADDER ? 24.0f - 12.0f * (float)edit.p[P_FSLOPE] / 127.0f : ft == FT_DIODE ? 24.0f : 12.0f;
+    float morph = (float)edit.p[P_FMORPH] / 127.0f, hq = (float)edit.p[P_HPRES] / 127.0f;
     col3 teal = c3(C_TEAL), yel = c3(C_YEL);
     int32_t x, y;
     fc = eng.cut_hz > 0.0f && eng.ae.stage ? sat01(fm_log2f(eng.cut_hz / 20.0f) / 10.0f) : knob;
@@ -1155,10 +1195,23 @@ static void oled_filter(void)            /* die Filterkurve, wie sie gerade wirk
     for (y = 12; y < 90; y += 3)         /* der Regler: gestrichelt */
         px_blend(14 + (int32_t)(knob * 212.0f), y, yel, 0.35f);
     for (x = 0; x <= 212; x++) {
-        float f = (float)x / 212.0f, d = (f - fc) * 10.0f, db, yy;
-        db = d < 0.0f ? q * 18.0f * fm_exp2f(d * 3.0f) : q * 18.0f * fm_exp2f(-d * 6.0f) - d * 24.0f;
+        float f = (float)x / 212.0f, d = (f - fc) * 10.0f, db, yy, bump;
+        bump = d < 0.0f ? q * 18.0f * fm_exp2f(d * 3.0f) : q * 18.0f * fm_exp2f(-d * 6.0f);
+        if (ft == FT_SVF) {              /* LP -> BP -> HP: 12 dB/oct on the side(s) it cuts */
+            float lp = d < 0.0f ? 0.0f : -d * 12.0f, hpd = d > 0.0f ? 0.0f : d * 12.0f;
+            float bp = (d < 0.0f ? d : -d) * 6.0f, m = morph * 2.0f;
+            db = bump + (m < 1.0f ? lp + (bp - lp) * m : bp + (hpd - bp) * (m - 1.0f));
+        } else {
+            db = bump - (d > 0.0f ? d * slope : 0.0f);
+            if (ft == FT_DIODE && d < 0.0f && d > -3.3f)   /* its stages load each other: a soft slope below cutoff */
+                db -= (d + 3.3f) * 6.0f;
+            else if (ft == FT_DIODE && d >= 0.0f)
+                db -= 20.0f;
+        }
         if (hp > 0.0f && f < hp)
             db -= (hp - f) * 120.0f;
+        if (ft == FT_MS20 && hp > 0.0f)  /* MS-20: its high pass resonates too */
+            db += hq * 18.0f * fm_exp2f(-fabsf_(f - hp) * 10.0f * (f < hp ? 6.0f : 3.0f));
         yy = 44.0f - db * 1.1f;
         yy = yy < 10.0f ? 10.0f : yy > 90.0f ? 90.0f : yy;
         if (yy < peak_y) {
@@ -1176,9 +1229,18 @@ static void oled_filter(void)            /* die Filterkurve, wie sie gerade wirk
         aa_disc(peak_x, peak_y, 2.0f, rgb3(255, 255, 230), 1.0f);
     }
     {
-        char t[16];
+        char t[16], a[20] = "";
         hz_text(eng.cut_hz > 0.0f && eng.ae.stage ? eng.cut_hz : mn_cutoff_hz(edit.p[P_CUTOFF]), t);
-        oled_title("VCF 24DB LP", t);
+        text_cat(a, MN_FT_NAME[ft]);
+        if (ft == FT_SVF) {
+            int v = edit.p[P_FMORPH];
+            text_cat(a, v < 6 ? " LP" : v < 58 ? " LP-BP" : v < 70 ? " BP" : v < 122 ? " BP-HP" : " HP");
+        } else {
+            text_cat(a, " ");
+            int_text(ft == FT_LADDER ? 24 - (edit.p[P_FSLOPE] * 12 + 63) / 127 : ft == FT_DIODE ? 24 : 12, a + txt_len(a));
+            text_cat(a, "DB");
+        }
+        oled_title(a, t);
     }
 }
 
@@ -1376,7 +1438,8 @@ static void oled_save(void)
 
 static int oled_animated(void)           /* diese Seiten bewegen sich: das OLED jeden zweiten Frame neu */
 {
-    return ui.page == PG_MAIN || ui.page == PG_MAIN2 || ui.page == PG_FILTER || ui.page == PG_FENV || ui.page == PG_AENV
+    return ui.page == PG_MAIN || ui.page == PG_MAIN2 || ui.page == PG_FILTER || ui.page == PG_FCHAR || ui.page == PG_FENV
+           || ui.page == PG_AENV
            || ui.page == PG_SET1 || ui.page == PG_SET2 || mod_of_page(ui.page) >= 0
            || ui.page == PG_GLO1 || ui.page == PG_GLO2;
 }
@@ -1393,7 +1456,8 @@ static void draw_oled(void)
         switch (ui.page) {
         case PG_MAIN:
         case PG_MAIN2: oled_scope(); break;
-        case PG_FILTER: oled_filter(); break;
+        case PG_FILTER:
+        case PG_FCHAR: oled_filter(); break;
         case PG_FENV: oled_env(1); break;
         case PG_AENV:
         case PG_SET1:

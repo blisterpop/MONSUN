@@ -4,6 +4,9 @@
  * with the Max device's reference render (spiral_v04_ref.py). Two files:
  *   spiral_open.wav  the ladder wide open, no filter EG, Max-like envelope (A 91 ms, R 40 ms, full sustain), no FX
  *   spiral_init.wav  the INIT sound as it is (MONSUN's filter and envelopes on the Spiral voice)
+ * and (SPIRALED phase 3) the same clip through each filter, resonant, with the filter EG, no FX:
+ *   filter_ladder.wav, filter_ms20.wav, filter_svf.wav (MORPH at BP), filter_diode.wav,
+ *   filter_ms20_scream.wav (MS-20 with its high pass at 230 Hz, HP RES and RESONANCE at the top, BITE 50 %)
  * cc -O2 -Idsp dsp/spiral_core.c tools/spiral_render.c -lm -o spiral_render && ./spiral_render out/ */
 #include "spiral_core.h"
 #include <math.h>
@@ -44,7 +47,7 @@ static float CHO[MN_CHO_FRAMES], REV[MN_REV_FLOATS];
 static mn_engine E;
 static mn_patch P;
 
-static void render(const char *path, int open)
+static void render(const char *path, int open, int ft)
 {
     const double spb = 60.0 / 61.0, pre = 0.5;
     int frames = (int)((2 * 16 * spb + pre + 1.5) * SR), i, ev;
@@ -68,6 +71,21 @@ static void render(const char *path, int open)
         P.p[P_AA] = 62;             /* ~91 ms */
         P.p[P_AS] = 127;
         P.p[P_AR] = 43;             /* ~40 ms */
+    }
+    if (ft >= 0) {                 /* SPIRALED: the filter demos */
+        P.p[P_FTYPE] = (uint8_t)mn_list_value(P_FTYPE, ft % MN_NFT);
+        P.p[P_CUTOFF] = 62;          /* ~600 Hz */
+        P.p[P_RESON] = 95;
+        P.p[P_EGLVL] = 104;
+        P.p[P_FD] = 62;
+        P.p[P_FS] = 30;
+        P.p[P_FMORPH] = 64;          /* SVF: BP */
+        if (ft == MN_NFT) {          /* MS-20 scream */
+            P.p[P_RESON] = 127;
+            P.p[P_HPCUT] = 45;
+            P.p[P_HPRES] = 127;
+            P.p[P_FBITE] = 64;
+        }
     }
     mn_init(&E, SR, &P);
     mn_fx_memory(&E, DL, DR, CHO, REV);
@@ -100,8 +118,16 @@ int main(int argc, char **argv)
     char path[512];
     const char *dir = argc > 1 ? argv[1] : ".";
     snprintf(path, sizeof path, "%s/spiral_open.wav", dir);
-    render(path, 1);
+    render(path, 1, -1);
     snprintf(path, sizeof path, "%s/spiral_init.wav", dir);
-    render(path, 0);
+    render(path, 0, -1);
+    {
+        static const char *const F[5] = {"ladder", "ms20", "svf", "diode", "ms20_scream"};
+        int i;
+        for (i = 0; i < 5; i++) {
+            snprintf(path, sizeof path, "%s/filter_%s.wav", dir, F[i]);
+            render(path, 0, i);
+        }
+    }
     return 0;
 }

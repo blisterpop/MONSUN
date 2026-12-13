@@ -40,6 +40,8 @@ enum {
     P_M1, P_M2 = P_M1 + MO_N, P_M3 = P_M2 + MO_N,
     /* SPIRAL (blisterpop): the Spiral voice from Jimmy Lem's Max for Live device (2025-02-16, v0.4) */
     P_SBLEND = P_M3 + MO_N, P_SJUICE, P_SSPIN, P_SWARP,
+    /* SPIRALED (phase 3): the filter switcher and its character knobs */
+    P_FTYPE, P_FDRIVE, P_FSLOPE, P_FBASS, P_FBITE, P_FMORPH,
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -63,8 +65,10 @@ enum { LW_TRI, LW_SQR, LW_PULSE, LW_TRAP, LW_CHAOS };
 enum { X1_HARD, X1_FOLD, X1_SCURVE, X1_TRI, X1_SHRED, X1_CRUSH, MN_NX1 };
 enum { X2_CHORUS, X2_ENSEMBLE, X2_FLANGER, MN_NX2 };
 enum { X3_DELAY, X3_PING, X3_LARGE, X3_SOFT, MN_NX3 };
+enum { FT_LADDER, FT_MS20, FT_SVF, FT_DIODE, MN_NFT };   /* SPIRALED: the filter types */
 extern const char *const MN_MODE_NAME[MN_NMODES];
 extern const char *const MN_X1_NAME[MN_NX1], *const MN_X2_NAME[MN_NX2], *const MN_X3_NAME[MN_NX3];
+extern const char *const MN_FT_NAME[MN_NFT];
 
 /* die Ziele der Modulatoren (wie am Typhon; die drei letzten sind dort frei wählbar) */
 enum { D_CV, D_CV1, D_CV2, D_WAVE, D_CUT, D_VCA, D_FX1, D_FFM, D_FX2, D_FX3, D_RES, D_EGL, D_HPF, MN_NDEST };
@@ -97,6 +101,10 @@ void mn_patch_init(mn_patch *pt);        /* der INITIAL PRESET */
 /* --------------------------------------------------------------- die Bausteine --- */
 typedef struct { float phase; } mn_osc;
 typedef struct { float s0, s1, s2, s3, t0, t1, t2, last, p3; } mn_ladder;
+/* SPIRALED: a 2-pole TPT state-variable filter (two integrator states, plus the gain of its saturating feedback) */
+typedef struct { float s1, s2, gam; } mn_svf;
+/* SPIRALED: the diode ladder, four TPT integrators; m/c = its zero-delay solution for the current cutoff/resonance */
+typedef struct { float s[4], m[16], c[4]; } mn_diode;
 typedef struct { float level; int stage; float a_inc, d_coef, r_coef, sus; } mn_adsr;   /* stage 0 aus, 1 A, 2 D/S, 3 R */
 
 typedef struct {
@@ -155,6 +163,10 @@ typedef struct {
     float sp_x1, sp_x2, sp_y1, sp_y2, sp_a2, sp_b1, sp_b2, sp_out;
     float u_sblend, u_sjuice, u_sspin, u_swarp;
     mn_ladder vcf;
+    mn_svf ms_lp, ms_hp, svf;            /* SPIRALED: MS-20 (low pass, its high pass), SVF */
+    mn_diode dio;                        /* SPIRALED: DIODE */
+    int u_ftype;
+    float u_drive, u_dmake, u_slope, u_bassf, u_bite, u_morph;
     mn_adsr fe, ae;
     float hb[46];
     int hb_pos;
@@ -206,6 +218,8 @@ float mn_glide_ms(int v);
 float mn_spin_hz(int v);                 /* SPIRAL */
 float mn_warp_hz(int v);
 float mn_juice(int v);
+float mn_drive(int v);                  /* SPIRALED */
+float mn_bassf(int v);
 int mn_list_index(int id, int v);        /* MK_LIST: welcher Eintrag */
 int mn_list_value(int id, int idx);      /* der Bytewert eines Eintrags */
 int mn_wave_index(int v);

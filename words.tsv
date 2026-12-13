@@ -20,3 +20,8 @@ RES	resonance
 EGL	E G level
 HPF	high pass
 ST	semitones
+SVF	S V F
+MS-20	M S 20
+LP-BP	low-pass to band-pass
+BP-HP	band-pass to high-pass
+DB	decibels

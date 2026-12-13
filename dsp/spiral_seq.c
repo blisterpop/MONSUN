@@ -18,6 +18,7 @@ void mn_init(mn_engine *e, float sr, mn_patch *pt)
     e->sp_p3 = 0.5f;                     /* SPIRAL: saw 3 half a cycle on (the Max device's 445 Hz start) */
     for (i = 0; i < 3; i++)
         e->mod[i].rs = 0x2545F491u * (uint32_t)(i + 1) + 12345u;
+    e->u_ftype = -1;                     /* SPIRALED: the first voice_update clears the filter it picks */
     e->dirty = 1;
 }
 
