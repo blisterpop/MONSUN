@@ -35,9 +35,9 @@ shot p_fxp.png
 tap GLO
 tap GLO
 shot p_glo2.png
-tap SEQ
-tap SEQ
-shot p_seq2.png
+tap HOME
+tap HOME
+shot p_main2.png
 tap SAVE
 turn PRESET 2
 wait 30

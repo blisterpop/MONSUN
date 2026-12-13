@@ -21,7 +21,7 @@ static float mod_hz(const mn_engine *e, int sync, int v)
     return mn_lfo_hz(v);
 }
 
-/* eine neue Note (Tastatur, MIDI, Sequencer-Anschlag): KEY-Sync, Fade, Hüllkurven, Step-Neustart */
+/* eine neue Note (Tastatur, MIDI): KEY-Sync, Fade, Hüllkurven */
 static void mods_key(mn_engine *e)
 {
     int m;
@@ -40,15 +40,15 @@ static void mods_key(mn_engine *e)
     }
 }
 
-/* die Step-Modulatoren: einen Schritt weiter (im Takt der Sequencer-Teilung) */
-static void mods_step(mn_engine *e, int restart)
+/* die Step-Modulatoren: mit jeder Note von vorn (SPIRAL: each runs at its own RATE, set in mods_run) */
+static void mods_step_restart(mn_engine *e)
 {
     int m;
-    for (m = 0; m < 3; m++) {
-        mn_mod *d = &e->mod[m];
-        int n = mn_list_index(P_MOD(m) + MO_SCOUNT, e->pt->p[P_MOD(m) + MO_SCOUNT]) + 1;
-        d->step = restart ? 0 : (d->step + 1) % n;
-    }
+    for (m = 0; m < 3; m++)
+        if (mn_list_index(P_MOD(m) + MO_MODE, e->pt->p[P_MOD(m) + MO_MODE]) == MODE_STEP) {
+            e->mod[m].step = 0;
+            e->mod[m].ph = 0.0f;
+        }
 }
 
 static void mods_run(mn_engine *e, int n)
@@ -134,7 +134,14 @@ static void mods_run(mn_engine *e, int n)
         }
         default: {                       /* STEP: die Werte im Takt, kurz geglättet (kein Klicken) */
             int n2 = mn_list_index(P_MOD(m) + MO_SCOUNT, p[MO_SCOUNT]) + 1;
-            float t = nrm(e->pt->mstep[m][d->step % n2]);
+            float t;
+            d->ph += mod_hz(e, sync, p[MO_RRATE]) * dt;   /* SPIRAL: its own RATE (FREE: Hz, BPM: 16 BARS .. 1/128) */
+            if (d->ph >= 1.0f) {
+                int adv = (int)d->ph;
+                d->ph -= (float)adv;
+                d->step = (d->step + adv) % n2;
+            }
+            t = nrm(e->pt->mstep[m][d->step % n2]);
             d->out += (t - d->out) * 0.35f;
             out = d->out;
             break;

@@ -113,7 +113,7 @@ static float dly_samples(const mn_engine *e, int v, int sync)
 {
     float s;
     if (sync) {
-        int i = 3 + (v * (MN_NDIV - 1 - 3) + 63) / 127;
+        int i = 5 + (v * (MN_NDIV - 1 - 5) + 63) / 127;   /* 1/2 .. 1/128 (1 s of memory) */
         s = e->sr * 60.0f / mn_bpm(e) * MN_DIV_BEATS[i];
     } else {
         s = e->sr * 0.01f * mn_exp2((float)v / 127.0f * 6.64f);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MONSUN) */
-/* MONSUN – Offline-Renderer am PC: jedes Preset als WAV (mit seiner Sequenz, oder gespielte Noten), dazu Pegel und
+/* MONSUN – Offline-Renderer am PC: jedes Preset als WAV (drei gespielte Noten; SPIRAL: no sequencer), dazu Pegel und
  * Rechenzeit. cc -O2 -Idsp dsp/monsun_core.c tools/render_demo.c -lm -o render_demo && ./render_demo out/ */
 #include "monsun_core.h"
 #include <math.h>
@@ -53,8 +53,7 @@ int main(int argc, char **argv)
         mn_preset(&P, pr);
         mn_init(&E, SR, &P);
         mn_fx_memory(&E, DL, DR, CHO, REV);
-        /* Presets mit Sequenz: der Sequencer läuft; die anderen: drei gehaltene Noten nacheinander */
-        if (pr == 3 || pr == 4 || pr == 5 || pr == 6 || pr == 10 || pr == 11 || pr == 12 || pr == 15) {
+        {                                /* drei gehaltene Noten nacheinander (SPIRAL: every preset) */
             static const int NOTES[3] = {48, 55, 60};
             t0 = clock();
             for (i = 0; i < frames; i += BLOCK) {
@@ -64,18 +63,6 @@ int main(int argc, char **argv)
                     mn_note_on(&E, NOTES[k] - (pr == 11 || pr == 6 ? 12 : 0), 100);
                 if (i % (SR * 3 / 2) == SR && k < 3 && pr != 11)
                     mn_note_off(&E, NOTES[k] - (pr == 6 ? 12 : 0));
-                mn_render(&E, l, r, BLOCK);
-                for (j = 0; j < BLOCK && i + j < frames; j++) {
-                    buf[2 * (i + j)] = l[j];
-                    buf[2 * (i + j) + 1] = r[j];
-                }
-            }
-        } else {
-            mn_play(&E, 1);
-            t0 = clock();
-            for (i = 0; i < frames; i += BLOCK) {
-                float l[BLOCK], r[BLOCK];
-                int j;
                 mn_render(&E, l, r, BLOCK);
                 for (j = 0; j < BLOCK && i + j < frames; j++) {
                     buf[2 * (i + j)] = l[j];

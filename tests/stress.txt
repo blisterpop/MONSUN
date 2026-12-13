@@ -1,6 +1,6 @@
-# 20 s of the sequence while pages change, knobs turn, presets change and STORM rises: nothing may fall silent or break
+# 20 s of a held note while pages change, knobs turn and presets change: nothing may fall silent or break (SPIRAL)
 wait 2600
-tap PLAY
+key 7 down 100
 wav stress.wav
 wait 1500
 tap HOME
@@ -28,8 +28,6 @@ tap FX
 turn K1 2
 turn K4 60 20
 wait 1000
-turn ALGO 127 10
-wait 1500
 turn PRESET 1
 wait 1500
 turn PRESET 1
@@ -43,8 +41,7 @@ wait 800
 turn SELECT 60 10
 wait 1500
 wavstop
-expect playing 1
 expect peak_db_min -40
-tap PLAY
+key 7 up
 wait 200
-expect playing 0
+expect gate 0

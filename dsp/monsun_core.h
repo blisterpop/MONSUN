@@ -6,7 +6,7 @@
  * Ein monophoner Synth nach dem Konzept des Dreadbox Typhon: zwei VCOs, deren Wellen-Kombinationen ein Regler
  * (WAVE) überblendet, ein 24-dB-Ladder-Tiefpass, zwei ADSR-Hüllkurven mit TIME-Reglern, drei Modulatoren
  * (LFO / Hüllkurve / Zufall / Step) mit mehreren Zielen, drei FX-Blöcke (Verzerrung, Chorus/Ensemble/Flanger,
- * Delay/Reverb) und ein 32-Step-Notensequencer. Dazu STORM: verstimmte Oszillator-Kopien und Stereo-Breite.
+ * Delay/Reverb). (SPIRAL: the Spiral voice; no sequencer, GROOVE or STORM.)
  *
  * Ein Klang (mn_patch) besteht aus Bytes 0..127, genau so, wie die Firmware ihn speichert. */
 #pragma once
@@ -38,10 +38,8 @@ enum {
     P_X3TYPE, P_X3P1, P_X3P2, P_X3FEED, P_X3DAMP, P_X3MIX, P_X3SYNC,
     /* Modulatoren */
     P_M1, P_M2 = P_M1 + MO_N, P_M3 = P_M2 + MO_N,
-    /* Notensequencer */
-    P_SLEN = P_M3 + MO_N, P_SDVS, P_SPROB, P_SSWING,
     /* SPIRAL (blisterpop): the Spiral voice from Jimmy Lem's Max for Live device (2025-02-16, v0.4) */
-    P_SBLEND, P_SJUICE, P_SSPIN, P_SWARP,
+    P_SBLEND = P_M3 + MO_N, P_SJUICE, P_SSPIN, P_SWARP,
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -74,25 +72,16 @@ extern const char *const MN_DEST_NAME[MN_NDEST];
 extern const char *const MN_DEST_LONG[MN_NDEST];
 
 /* Tempo-Teilungen: für die Modulatoren (BPM) und das Delay (SYNC) */
-#define MN_NDIV 12
+#define MN_NDIV 15                       /* SPIRAL: 16 BARS .. 1/128 */
 extern const char *const MN_DIV_NAME[MN_NDIV];
 extern const float MN_DIV_BEATS[MN_NDIV];   /* Länge in Vierteln */
-/* der Sequencer: Steps pro Takt */
-#define MN_NDVS 10
-extern const uint8_t MN_DVS[MN_NDVS];
 
 /* die WAVE-Stellungen (der Regler blendet zwischen ihnen) */
 #define MN_NWAVES 8
 extern const char *const MN_WAVE_NAME[MN_NWAVES];
 
 /* ---------------------------------------------------------------- ein Klang --- */
-#define MN_STEPS 32
 #define MN_MSTEPS 16
-#define MN_REST 0        /* gate 0: Pause */
-#define MN_TIE 127       /* gate 127: an den nächsten Step gebunden */
-typedef struct {
-    uint8_t note, gate, vel;   /* note: MIDI 24..96 */
-} mn_step;
 
 #define MN_NAMELEN 8
 typedef struct {
@@ -101,7 +90,6 @@ typedef struct {
     uint8_t p[MN_NP];
     uint8_t lvl[3][MN_NDEST];            /* der LVL jedes Modulators zu jedem Ziel: 64 = 0 */
     uint8_t mstep[3][MN_MSTEPS];         /* die Werte der Step-Modulatoren 0..127 */
-    mn_step seq[MN_STEPS];
 } mn_patch;
 
 void mn_patch_init(mn_patch *pt);        /* der INITIAL PRESET */
@@ -144,7 +132,7 @@ typedef struct {
 } mn_fx;
 
 /* Ereignisse von der Bedienung an den Audio-Teil (Ring, ein Schreiber / ein Leser) */
-enum { MEV_ON, MEV_OFF, MEV_ALLOFF, MEV_PLAY, MEV_STOP, MEV_CONT, MEV_CLOCK, MEV_BEND, MEV_ONF };
+enum { MEV_ON, MEV_OFF, MEV_ALLOFF, MEV_CLOCK, MEV_BEND };
 typedef struct { uint8_t type, a, b; } mn_ev;
 #define MN_NEV 64
 
@@ -181,17 +169,10 @@ typedef struct {
     float u_glide, u_hp, u_hpq;
     int legato, auto_glide;
     float lvl[3][MN_NDEST];
-    /* Sequencer und Takt */
-    int running, cur, tie_hold;
-    float to_next, gate_left;
-    int sw_odd;
-    int transpose;
-    int seq_note;                        /* die Note, die der Sequencer hält (-1 keine) */
+    /* der Takt (SPIRAL: no sequencer; the tempo is TEMPO or incoming MIDI clock) */
     uint32_t counter, last_clock;
     float ext_bpm;
-    int ext, ext_ticks, ext_running;
-    int beat_tick;                       /* für die Step-Modulatoren */
-    float step_clock;                    /* Samples bis zum nächsten Modulator-Step */
+    int ext;
     /* FX */
     mn_fx fx;
     float mono[256];
@@ -208,17 +189,11 @@ void mn_render(mn_engine *e, float *l, float *r, int n);   /* n <= 256 */
 /* aus der Bedienung (Hauptschleife): landen im Ring und wirken im nächsten Block */
 void mn_note_on(mn_engine *e, int note, int vel);
 void mn_note_off(mn_engine *e, int note);
-void mn_note_on_play(mn_engine *e, int note, int vel);   /* spielt auch bei laufendem Sequencer (RECORD) */
 void mn_all_off(mn_engine *e);
-void mn_play(mn_engine *e, int on);
-void mn_continue(mn_engine *e);
 void mn_midi_clock(mn_engine *e);
 void mn_bend(mn_engine *e, int v14);     /* 0..16383, 8192 Mitte */
 
 float mn_bpm(const mn_engine *e);
-int mn_step_now(const mn_engine *e);     /* -1: gestoppt */
-int mn_seq_len(const mn_engine *e);
-int mn_dvs(const mn_engine *e);          /* Steps pro Takt */
 float mn_mod_out(const mn_engine *e, int m);   /* für die Anzeige: -1..1 */
 int mn_mod_step(const mn_engine *e, int m);
 

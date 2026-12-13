@@ -8,17 +8,15 @@
  *   HOME       PANEL (SPIRAL): BLEND, JUICE, SPIN, WARP; nochmal: PANEL 2: FILTER TIME, AMP TIME, VCO LVL
  *   SEL        FILTER: CUTOFF, RESON, EG LEVEL, HP CUT
  *   ENV        FILTER EG (A D S R), nochmal: AMP EG
- *   LFO        M1, M1 ZIELE, M2, M2 ZIELE, M3, M3 ZIELE (nacheinander)
+ *   LFO        M1, M1 ZIELE (+ STEP RATE), M2, M2 ZIELE, M3, M3 ZIELE (nacheinander)
  *   EDIT       SET: GLIDE, VCO LVL, VCF TRACK, VCF FFM; nochmal: VCA LVL, LEGATO, GLIDE MODE, HP RES
  *   FX         FX1, FX2, FX3, FX+ (nacheinander)
  *   GLO        TEMPO, VEL>CUT, VEL>VCA, DELAY SYNC; nochmal: die globalen Einstellungen
- *   SEQ        der Notensequencer: STEP, NOTE, GATE, VEL; nochmal: LENG, DVS, PROB, SWING
  *   SELECT     CUTOFF (immer)         ALGORITHM   (frei)         PRESET   die 16 Plätze
- *   PLAY       Sequencer Start / Stop REC   auf den SEQ-Seiten: RECORD; sonst 1 s halten: das Werks-Preset
+ *   PLAY       (frei)                 REC   1 s halten: das Werks-Preset
  *   SAVE       speichern: PRESET wählt den Platz, SAVE nochmal speichert
- *   ARP        auf den SEQ-Seiten: Step kopieren / einfügen
  *   OCT- OCT+  die Oktave der Tasten
- *   Tasten     spielen (mit Anschlag); läuft der Sequencer, transponieren sie ihn (C3 = unverändert) */
+ *   Tasten     spielen (mit Anschlag)   (SPIRAL: no sequencer; SEQ, PLAY and ARP are free) */
 #include "fastmath.h"
 #include "monsun_core.h"
 
@@ -57,9 +55,6 @@ static int patch_ok(const mn_patch *p)
         for (i = 0; i < MN_NDEST; i++)
             if (p->lvl[m][i] > 127u)
                 return 0;
-    for (i = 0; i < MN_STEPS; i++)
-        if (p->seq[i].note < 12u || p->seq[i].note > 108u || p->seq[i].gate > 127u || p->seq[i].vel > 127u)
-            return 0;
     return p->bpm >= 30u && p->bpm <= 300u && p->name[MN_NAMELEN - 1] == 0;
 }
 
@@ -117,25 +112,16 @@ static void settings_save(void)
 /* ---------------------------------------------- an die Engine (aus der Hauptschleife) --- */
 /* die Ereignisse gehen in einen Ring, den der Audio-Interrupt leert; MIDI schreibt im Interrupt hinein, darum
  * hier mit gesperrten Interrupts */
-static void e_on(int note, int vel, int force)
+static void e_on(int note, int vel)
 {
     uint32_t f = plat_lock();
-    if (force)
-        mn_note_on_play(&eng, note, vel);
-    else
-        mn_note_on(&eng, note, vel);
+    mn_note_on(&eng, note, vel);
     plat_unlock(f);
 }
 static void e_off(int note)
 {
     uint32_t f = plat_lock();
     mn_note_off(&eng, note);
-    plat_unlock(f);
-}
-static void e_play(int on)
-{
-    uint32_t f = plat_lock();
-    mn_play(&eng, on);
     plat_unlock(f);
 }
 static void e_alloff(void)
@@ -146,13 +132,13 @@ static void e_alloff(void)
 }
 /* ------------------------------------------------------------------ Seiten --- */
 enum { PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M1D, PG_M2, PG_M2D, PG_M3, PG_M3D, PG_SET1, PG_SET2,
-       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_SEQ1, PG_SEQ2, PG_MAIN2, NPAGES };   /* PG_MAIN2: SPIRAL's PANEL 2 */
+       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, NPAGES };   /* PG_MAIN2: SPIRAL's PANEL 2 */
 static const char *const PAGE_NAME[NPAGES] = {"PANEL", "FILTER", "FILTER EG", "AMP EG", "M1", "M1 DEST", "M2",
                                               "M2 DEST", "M3", "M3 DEST", "SET", "SET 2", "FX1 DIST", "FX2 ENHANCE",
-                                              "FX3 REFLECT", "FX MORE", "GLOBAL", "SETTINGS", "SEQUENCER",
-                                              "SEQ SETUP", "PANEL 2"};
+                                              "FX3 REFLECT", "FX MORE", "GLOBAL", "SETTINGS",
+                                              "PANEL 2"};
 
-enum { K_NONE, K_PARAM, K_LVL, K_DEST, K_MSEL, K_MVAL, K_SSEL, K_SNOTE, K_SGATE, K_SVEL, K_TEMPO, K_BEND, K_MCH,
+enum { K_NONE, K_PARAM, K_LVL, K_DEST, K_MSEL, K_MVAL, K_TEMPO, K_BEND, K_MCH,
        K_TOUCH };
 typedef struct { uint8_t kind, id; } kdef;
 
@@ -170,8 +156,6 @@ static const kdef PAGE_K[NPAGES][4] = {
     {{K_PARAM, P_X2WIDTH}, {K_PARAM, P_X2FEED}, {K_PARAM, P_X3FEED}, {K_PARAM, P_X3DAMP}},
     {{K_TEMPO, 0}, {K_PARAM, P_VELCUT}, {K_PARAM, P_VELVCA}, {K_PARAM, P_X3SYNC}},
     {{K_BEND, 0}, {K_MCH, 0}, {K_TOUCH, 0}, {K_NONE, 0}},
-    {{K_SSEL, 0}, {K_SNOTE, 0}, {K_SGATE, 0}, {K_SVEL, 0}},
-    {{K_PARAM, P_SLEN}, {K_PARAM, P_SDVS}, {K_PARAM, P_SPROB}, {K_PARAM, P_SSWING}},
     {{K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}, {K_PARAM, P_VCOLVL}, {K_NONE, 0}},   /* SPIRAL: PANEL 2 */
 };
 
@@ -184,21 +168,16 @@ static struct {
     uint32_t big_until;
     uint32_t knob_at[4], enc_at[NE];
     uint32_t keys, btn;
-    uint8_t page, playing, redraw;
+    uint8_t page, redraw;
     uint8_t intro;                       /* die Eröffnung läuft */
     uint32_t intro_at, frame;
     int32_t peak_drawn;
     int bat_drawn;
     uint8_t dest[3], msel[3];            /* je Modulator: das Ziel und der Step, die gerade bearbeitet werden */
-    uint8_t ssel;                        /* der Step im Sequencer-Editor */
-    uint8_t rec;                         /* RECORD auf den SEQ-Seiten */
-    int8_t copied;                       /* ein kopierter Step (-1: keiner) */
-    mn_step clip;
     uint8_t saving, save_slot;           /* SAVE: der Platz wird gewählt */
     uint32_t save_until;
     uint32_t rec_t;                      /* REC gehalten seit */
     int8_t key_note[NKEYS];              /* die Note jeder gedrückten Taste */
-    int32_t step_drawn, lvl_drawn;
     uint32_t load_at, load_shown;
     uint8_t hot;
     float scope[3][96];                  /* die Ausgänge der Modulatoren, zuletzt */
@@ -337,10 +316,14 @@ static kdef kdef_of(int k)
     int m = mod_of_page(ui.page);
     if (m < 0)
         return PAGE_K[ui.page][k];
-    if ((ui.page - PG_M1) & 1) {         /* die Ziele: DEST, LVL, SYNC */
+    if ((ui.page - PG_M1) & 1) {         /* die Ziele: DEST, LVL, SYNC (SPIRAL: + RATE in STEP mode) */
         static const uint8_t KD[4] = {K_DEST, K_LVL, K_PARAM, K_NONE};
         d.kind = KD[k];
         d.id = d.kind == K_PARAM ? (uint8_t)(P_MOD(m) + MO_SYNC) : (uint8_t)m;
+        if (k == 3 && mode_of(m) == MODE_STEP) {
+            d.kind = K_PARAM;
+            d.id = (uint8_t)(P_MOD(m) + MO_RRATE);
+        }
         return d;
     }
     if (k == 0) {
@@ -394,10 +377,6 @@ static const char *knob_label(kdef d)
     case K_DEST: return "DEST";
     case K_MSEL: return "STEP";
     case K_MVAL: return "->LVL";
-    case K_SSEL: return "STEP";
-    case K_SNOTE: return "NOTE";
-    case K_SGATE: return "GATE";
-    case K_SVEL: return "VEL";
     case K_TEMPO: return "TEMPO";
     case K_BEND: return "BEND";
     case K_MCH: return "MIDI CH";
@@ -415,10 +394,6 @@ static int knob_get(kdef d)
     case K_DEST: return ui.dest[d.id] * 127 / (MN_NDEST - 1);
     case K_MSEL: return scount(d.id) > 1 ? ui.msel[d.id] * 127 / (scount(d.id) - 1) : 0;
     case K_MVAL: return edit.mstep[d.id][ui.msel[d.id]];
-    case K_SSEL: return ui.ssel * 127 / (MN_STEPS - 1);
-    case K_SNOTE: return (edit.seq[ui.ssel].note - 24) * 127 / 72;
-    case K_SGATE: return edit.seq[ui.ssel].gate;
-    case K_SVEL: return edit.seq[ui.ssel].vel;
     case K_TEMPO: return ((int)edit.bpm - 30) * 127 / 270;
     case K_BEND: return (set.bend - 1) * 127 / 11;
     case K_MCH: return set.mch * 127 / 16;
@@ -515,7 +490,6 @@ static void val_text(kdef d, char *t)
             else
                 ms_text(mn_glide_ms(v), t);
             return;
-        case P_SSWING: int_text(50 + v * 25 / 127, t); text_cat(t, "%"); return;
         case P_TRACK: int_text(v * 200 / 127, t); text_cat(t, "%"); return;
         case P_X3P1:
         case P_X3P2: {
@@ -526,7 +500,7 @@ static void val_text(kdef d, char *t)
             }
             if (ty <= X3_PING) {
                 if (edit.p[P_X3SYNC] >= 64)
-                    text_cat(t, MN_DIV_NAME[3 + (v * (MN_NDIV - 4) + 63) / 127]);
+                    text_cat(t, MN_DIV_NAME[5 + (v * (MN_NDIV - 6) + 63) / 127]);
                 else
                     ms_text(10.0f * fm_exp2f((float)v / 127.0f * 6.64f), t);
                 return;
@@ -569,19 +543,6 @@ static void val_text(kdef d, char *t)
     case K_DEST: text_cat(t, MN_DEST_NAME[ui.dest[d.id]]); return;
     case K_MSEL: int_text(ui.msel[d.id] + 1, t); return;
     case K_MVAL: int_text(v * 100 / 127, t); return;
-    case K_SSEL: int_text(ui.ssel + 1, t); return;
-    case K_SNOTE: note_text(edit.seq[ui.ssel].note, t); return;
-    case K_SGATE:
-        if (v == MN_REST)
-            text_cat(t, "REST");
-        else if (v == MN_TIE)
-            text_cat(t, "TIE");
-        else {
-            int_text(v * 100 / 127, t);
-            text_cat(t, "%");
-        }
-        return;
-    case K_SVEL: int_text(v, t); return;
     case K_TEMPO: int_text(edit.bpm, t); return;
     case K_BEND: int_text(set.bend, t); text_cat(t, " ST"); return;
     case K_MCH:
@@ -643,8 +604,6 @@ static void knob_turn(int k, int32_t e)
         if (v == edit.p[d.id])
             return;
         edit.p[d.id] = (uint8_t)v;
-        if (d.id == P_SLEN && ui.ssel >= mn_seq_len(&eng))
-            ui.ssel = (uint8_t)(mn_seq_len(&eng) - 1);
         if (d.id == P_MOD(0) + MO_SCOUNT || d.id == P_MOD(1) + MO_SCOUNT || d.id == P_MOD(2) + MO_SCOUNT) {
             int m = (d.id - P_M1) / MO_N;
             if (ui.msel[m] >= scount(m))
@@ -660,20 +619,6 @@ static void knob_turn(int k, int32_t e)
     case K_MSEL: ui.msel[d.id] = (uint8_t)iclamp(ui.msel[d.id] + dir, 0, scount(d.id) - 1); return;
     case K_MVAL:
         edit.mstep[d.id][ui.msel[d.id]] = (uint8_t)iclamp(edit.mstep[d.id][ui.msel[d.id]] + accel(EN_K1 + k, e, 3, 6), 0, 127);
-        break;
-    case K_SSEL: ui.ssel = (uint8_t)iclamp(ui.ssel + dir, 0, MN_STEPS - 1); return;
-    case K_SNOTE: {
-        mn_step *s = &edit.seq[ui.ssel];
-        s->note = (uint8_t)iclamp(s->note + accel(EN_K1 + k, e, 1, 3), 24, 96);
-        if (s->gate == MN_REST)          /* eine Note auf einer Pause: der Step spielt wieder */
-            s->gate = 64;
-        break;
-    }
-    case K_SGATE:
-        edit.seq[ui.ssel].gate = (uint8_t)iclamp(edit.seq[ui.ssel].gate + accel(EN_K1 + k, e, 3, 6), 0, 127);
-        break;
-    case K_SVEL:
-        edit.seq[ui.ssel].vel = (uint8_t)iclamp(edit.seq[ui.ssel].vel + accel(EN_K1 + k, e, 3, 6), 1, 127);
         break;
     case K_TEMPO: edit.bpm = (uint16_t)iclamp((int)edit.bpm + accel(EN_K1 + k, e, 2, 5), 30, 300); break;
     case K_BEND:
@@ -696,9 +641,6 @@ static void page_set(int pg)
     ui.big_until = 0;
     ui.page = (uint8_t)pg;
     ui.redraw |= R_ALL;
-    if (ui.rec && pg != PG_SEQ1 && pg != PG_SEQ2) {   /* die SEQ-Seiten verlassen: RECORD endet (wie am Typhon) */
-        ui.rec = 0;
-    }
     app_say(PAGE_NAME[pg], "");
 }
 
@@ -802,34 +744,6 @@ static void factory(void)                /* REC 1 s: der Platz zurück auf sein 
     app_say("FACTORY", edit.name);
 }
 
-/* -------------------------------------------------------------- Sequencer --- */
-static void play_toggle(void)
-{
-    ui.playing = (uint8_t)!ui.playing;
-    e_play(ui.playing);
-    dirty_at = plat_ms();
-    ui.redraw |= R_ALL;
-}
-
-static void rec_key(int note, int vel)   /* RECORD: die Taste schreibt den Step und geht weiter (APPEND verlängert) */
-{
-    mn_step *s = &edit.seq[ui.ssel];
-    int len = mn_seq_len(&eng);
-    s->note = (uint8_t)iclamp(note, 24, 96);
-    s->vel = (uint8_t)iclamp(vel, 1, 127);
-    s->gate = 64;                        /* 50 % */
-    if (ui.ssel + 1 >= len && len < MN_STEPS) {
-        edit.p[P_SLEN] = (uint8_t)mn_list_value(P_SLEN, len);   /* APPEND: eine Stufe länger */
-    }
-    if (ui.ssel + 1 >= MN_STEPS) {
-        ui.rec = 0;
-        app_say("RECORD", "32 STEPS: END");
-    } else {
-        ui.ssel++;
-    }
-    edited();
-}
-
 /* ------------------------------------------------------------------ Eingabe --- */
 static int key_base(void) { return 53 + 12 * ((int)set.oct - 3); }   /* Taste 0 = F3 (MIDI 53) bei Oktave 0 */
 
@@ -845,12 +759,7 @@ static void keys_input(uint32_t keys)
             if (note < 12 || note > 115)
                 continue;
             ui.key_note[k] = (int8_t)note;
-            if (ui.rec) {
-                e_on(note, v, 1);
-                rec_key(note, v);
-            } else {
-                e_on(note, v, 0);
-            }
+            e_on(note, v);
         } else if (!(keys & bit) && (ui.keys & bit)) {
             if (ui.key_note[k] >= 0)
                 e_off(ui.key_note[k]);
@@ -859,23 +768,8 @@ static void keys_input(uint32_t keys)
     }
 }
 
-static void seq_copy(void)               /* ARP auf den SEQ-Seiten: Step kopieren, dann einfügen */
-{
-    if (ui.copied < 0) {
-        ui.clip = edit.seq[ui.ssel];
-        ui.copied = (int8_t)ui.ssel;
-        app_say("COPIED", "STEP");
-    } else {
-        edit.seq[ui.ssel] = ui.clip;
-        ui.copied = -1;
-        edited();
-        app_say("PASTED", "");
-    }
-}
-
 static void button(uint32_t i)
 {
-    int seqp = ui.page == PG_SEQ1 || ui.page == PG_SEQ2;
     if (ui.saving && i != B_SAVE) {      /* SAVE abgebrochen */
         ui.saving = 0;
         app_say("SAVE", "CANCELLED");
@@ -889,17 +783,7 @@ static void button(uint32_t i)
     case B_EDIT: page_set(ui.page == PG_SET1 ? PG_SET2 : PG_SET1); break;
     case B_FX: page_set(ui.page >= PG_FX1 && ui.page < PG_FXP ? ui.page + 1 : PG_FX1); break;
     case B_GLO: page_set(ui.page == PG_GLO1 ? PG_GLO2 : PG_GLO1); break;
-    case B_SEQ: page_set(ui.page == PG_SEQ1 ? PG_SEQ2 : PG_SEQ1); break;
-    case B_PLAY: play_toggle(); break;
-    case B_REC:
-        if (seqp) {
-            ui.rec = (uint8_t)!ui.rec;
-            ui.redraw |= R_ALL;
-            app_say(ui.rec ? "RECORD" : "RECORD OFF", ui.rec ? "PLAY THE KEYS" : "");
-        } else {
-            ui.rec_t = plat_ms();
-        }
-        break;
+    case B_REC: ui.rec_t = plat_ms(); break;   /* 1 s halten: das Werks-Preset (SPIRAL: SEQ, PLAY, ARP are free) */
     case B_SAVE:
         if (!ui.saving) {
             ui.saving = 1;
@@ -910,10 +794,6 @@ static void button(uint32_t i)
             ui.saving = 0;
             slot_save(ui.save_slot);
         }
-        break;
-    case B_ARP:                          /* auf den SEQ-Seiten: Step kopieren / einfügen (SPIRAL: no HOLD) */
-        if (seqp)
-            seq_copy();
         break;
     case B_OCTDN:
     case B_OCTUP: {
@@ -986,13 +866,8 @@ void app_input_only(void) { input(); }
 static void lights(void)
 {
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_SEL, B_ENV, B_ENV, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO,
-                                             B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_SEQ, B_SEQ,
-                                             B_HOME};
+                                             B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_HOME};
     uint32_t btn = 1u << PAGE_BTN[ui.page], dimb, lit = 0, k;
-    if (ui.playing)
-        btn |= LED_PLAY_GREEN;
-    if (ui.rec)
-        btn |= 1u << B_REC;
     if (ui.saving && (plat_ms() / 250u) & 1u)
         btn |= 1u << B_SAVE;
     if (set.oct != 3)
@@ -1031,7 +906,6 @@ static void lights(void)
 #define C_RED RGB(255, 72, 56)
 
 #include "ui_gfx.h"
-static volatile uint32_t clk_in_ms;     /* when the last MIDI clock / START / STOP came in (CLOCK OUT keeps quiet) */
 
 /* das Ausgangssignal fürs Oszilloskop (der Audio-Interrupt schreibt, die Anzeige liest) */
 #define SCOPE_N 1024u
@@ -1170,8 +1044,8 @@ static void draw_knob(int k, int32_t cx, int32_t y, uint32_t now)
 /* ---- die Seitengruppen: kleine Leuchtpunkte, wo man in der Gruppe ist ---- */
 static void group_of(int pg, int *i, int *n)
 {
-    static const uint8_t G0[NPAGES] = {0, 0, 0, 1, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 0, 1, 1};
-    static const uint8_t GN[NPAGES] = {2, 1, 2, 2, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2, 2, 2};
+    static const uint8_t G0[NPAGES] = {0, 0, 0, 1, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 1};
+    static const uint8_t GN[NPAGES] = {2, 1, 2, 2, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2};
     *i = G0[pg];
     *n = GN[pg];
 }
@@ -1456,49 +1330,6 @@ static void oled_fx(void)                /* die Kette FX1 -> FX2 -> FX3: die Bl�
     cv_text(12, 84, &FONT_XS, "MIX", C_OLED_DIM);
 }
 
-static void oled_seq(void)               /* 32 Steps: die Note als Höhe, Gate als Breite, TIE verbunden; der laufende leuchtet */
-{
-    int i, len = mn_seq_len(&eng), cur = mn_step_now(&eng);
-    col3 teal = c3(C_TEAL), yel = c3(C_YEL);
-    char t[28] = "", n[4];
-    for (i = 0; i < MN_STEPS; i++) {
-        const mn_step *s = &edit.seq[i];
-        int32_t x = 12 + (i % 16) * 13, y = 8 + (i / 16) * 34;
-        int in = i < len;
-        float al = in ? 1.0f : 0.25f;
-        if (i == ui.ssel)
-            rrect(x - 2, y - 2, 15, 32, 3.0f, yel, mix3(yel, rgb3(0, 0, 0), 0.5f), 0.9f);
-        rrect(x - 1, y - 1, 13, 30, 2.5f, rgb3(12, 16, 18), rgb3(4, 6, 8), 1.0f);
-        if (s->gate == MN_REST) {
-            aa_line((float)x + 3.0f, (float)y + 24.5f, (float)x + 8.0f, (float)y + 24.5f, rgb3(90, 96, 100), al);
-        } else {
-            float h = 3.0f + (float)(s->note - 24) * 21.0f / 72.0f;
-            int32_t w = s->gate == MN_TIE ? 13 : 3 + s->gate * 8 / 127;
-            col3 c = i == cur ? mix3(teal, rgb3(255, 255, 255), 0.5f) : teal;
-            if (w > 11 && i % 16 == 15)
-                w = 11;
-            rrect(x, y + 26 - (int32_t)h, w, 3, 1.5f, c, c, al * (0.45f + 0.55f * (float)s->vel / 127.0f));
-            if (i == cur)
-                bloom((float)x + 5.0f, (float)y + 27.0f - h, 9.0f, teal, 0.9f);
-        }
-    }
-    note_text(edit.seq[ui.ssel].note, t);
-    cv_text(12, 80, &FONT_XS, "STEP", C_OLED_DIM);
-    int_text(ui.ssel + 1, n);
-    cv_text(44, 80, &FONT_XS, n, C_WHITE);
-    text_glow(66, 80, &FONT_XS, edit.seq[ui.ssel].gate == MN_REST ? "REST" : t, C_WHITE, RGB(20, 60, 60));
-    if (ui.rec) {
-        const char *r = ui.ssel + 1 >= len ? "APPEND" : "RECORD";
-        int32_t x = 222 - text_w(&FONT_XS, r);
-        if ((plat_ms() / 400u) & 1u)
-            bloom((float)x - 8.0f, 85.0f, 7.0f, c3(C_RED), 0.9f);
-        aa_disc((float)x - 8.0f, 85.0f, 3.0f, c3(C_RED), 1.0f);
-        text_glow(x, 80, &FONT_XS, r, C_RED, RGB(70, 12, 8));
-    } else if (ui.copied >= 0) {
-        text_glow(228 - text_w(&FONT_XS, "COPIED"), 80, &FONT_XS, "COPIED", C_YEL, C_YEL_DIM);
-    }
-}
-
 static void oled_glo(void)
 {
     char t[32] = "";
@@ -1547,8 +1378,7 @@ static int oled_animated(void)           /* diese Seiten bewegen sich: das OLED 
 {
     return ui.page == PG_MAIN || ui.page == PG_MAIN2 || ui.page == PG_FILTER || ui.page == PG_FENV || ui.page == PG_AENV
            || ui.page == PG_SET1 || ui.page == PG_SET2 || mod_of_page(ui.page) >= 0
-           || ((ui.page == PG_SEQ1 || ui.page == PG_SEQ2) && ui.rec) || ui.page == PG_GLO1 || ui.page == PG_GLO2
-;
+           || ui.page == PG_GLO1 || ui.page == PG_GLO2;
 }
 
 static void draw_oled(void)
@@ -1572,8 +1402,6 @@ static void draw_oled(void)
         case PG_FX2:
         case PG_FX3:
         case PG_FXP: oled_fx(); break;
-        case PG_SEQ1:
-        case PG_SEQ2: oled_seq(); break;
         default: oled_glo(); break;
         }
     oled_glass();
@@ -1656,16 +1484,6 @@ static void draw_head(uint32_t now)
         t[0] = 0;
         int_text((int32_t)(mn_bpm(&eng) + 0.5f), t);
         cv_text(212 - text_w(&FONT_XS, t), 9, &FONT_XS, t, eng.ext ? C_TEAL : C_WHITE);
-        if (ui.playing) {                /* Play: ein leuchtendes Dreieck */
-            int32_t i;
-            bloom(222.0f, 15.0f, 9.0f, teal, 0.7f);
-            for (i = 0; i < 9; i++) {
-                int32_t hh = 12 - i * 4 / 3;
-                cv_rect(217 + i, 15 - hh / 2, 1, hh, C_TEAL);
-            }
-        } else {
-            rrect(217, 10, 10, 10, 2.0f, rgb3(150, 152, 158), rgb3(90, 92, 96), 1.0f);
-        }
     }
     draw_battery(9.0f, 19.0f);           /* der Akku, unter dem Namen, auf jeder Seite (auch bei Meldungen) */
     /* die Kante: eine gelbe Linie, die zu den Seiten verlischt */
@@ -1802,7 +1620,6 @@ void app_init(void)
     eng.bend_range = (float)set.bend;
     for (i = 0; i < NKEYS; i++)
         ui.key_note[i] = -1;
-    ui.copied = -1;
 }
 
 static void midi_in(void)                /* im Audio-Interrupt: Noten, Pitch Bend, Clock, Transport */
@@ -1811,13 +1628,11 @@ static void midi_in(void)                /* im Audio-Interrupt: Noten, Pitch Ben
     int port;
     while (plat_midi_in(&pkt, &port)) {
         uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu, ty = st & 0xF0u;
-        if (st >= 0xF8u && st <= 0xFCu && st != 0xF9u)
-            clk_in_ms = plat_ms();
         switch (st) {
         case 0xF8u: mn_midi_clock(&eng); continue;
-        case 0xFAu: mn_play(&eng, 1); ui.playing = 1; continue;
-        case 0xFBu: mn_continue(&eng); ui.playing = 1; continue;
-        case 0xFCu: mn_play(&eng, 0); ui.playing = 0; continue;
+        case 0xFAu:
+        case 0xFBu:
+        case 0xFCu: continue;            /* (SPIRAL: START / CONTINUE / STOP: nothing to start) */
         default: break;
         }
         if (st >= 0xF0u || (set.mch && (st & 0x0Fu) != set.mch - 1u))
@@ -1835,52 +1650,6 @@ static void midi_in(void)                /* im Audio-Interrupt: Noten, Pitch Ben
     }
 }
 
-/* MIDI CLOCK OUT (USB): while this app sets the tempo itself it sends the clock (24 a quarter), START when it starts
- * and STOP when it stops, so a second FM-1, a drum machine or a DAW plays along. As soon as a clock or a START / STOP
- * comes in from outside (within the last half second) it sends nothing: the other device leads, and two FM-1 wired
- * both ways never restart each other. */
-static void clock_out(uint32_t n, float bpm, int run, int ext)
-{
-    static float acc;
-    static uint8_t was_run, was_ext, started;
-    float spp;
-    if (!started) {                      /* what runs from power-on (an arp left on) is no START */
-        started = 1;
-        was_run = (uint8_t)(run != 0);
-    }
-    if (ext || (clk_in_ms && plat_ms() - clk_in_ms < 500u)) {
-        was_ext = 1;
-        was_run = (uint8_t)(run != 0);
-        return;
-    }
-    if (was_ext) {                       /* the outside clock is gone: from now on our own */
-        was_ext = 0;
-        acc = 0.0f;
-    }
-    if (bpm < 20.0f)
-        bpm = 20.0f;
-    spp = 44100.0f * 60.0f / (bpm * 24.0f);
-    if (run && !was_run) {               /* START, and the first tick right with the first step */
-        plat_midi_send(0x0Fu | 0xFAu << 8, TO_USB);
-        acc = spp;
-    } else if (!run && was_run) {
-        plat_midi_send(0x0Fu | 0xFCu << 8, TO_USB);
-    }
-    was_run = (uint8_t)(run != 0);
-    if (!run)
-        return;
-    while (acc >= spp) {
-        plat_midi_send(0x0Fu | 0xF8u << 8, TO_USB);
-        acc -= spp;
-    }
-    acc += (float)n;
-    while (acc >= spp) {
-        plat_midi_send(0x0Fu | 0xF8u << 8, TO_USB);
-        acc -= spp;
-    }
-}
-
-
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     static float bl[256], br[256];
@@ -1890,7 +1659,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         n = 256u;
     midi_in();
     mn_render(&eng, bl, br, (int)n);
-    clock_out(n, mn_bpm(&eng), eng.running, eng.ext);
     {
         uint32_t w = scope_w;
         float pk = out_peak * 0.92f;     /* der Pegel fürs Display: Spitze, langsam fallend */
@@ -1909,8 +1677,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 
 void app_panic(void)
 {
-    ui.playing = 0;
-    mn_play(&eng, 0);
     mn_all_off(&eng);
 }
 
@@ -1925,7 +1691,6 @@ void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_PANEL);
     touch_on(1);
-    ui.step_drawn = -2;
     ui.intro = 1;
     ui.intro_at = plat_ms();
     ui.redraw = R_ALL;
@@ -1934,7 +1699,7 @@ void app_ui_init(void)
 void app_frame(void)
 {
     uint32_t now = plat_ms();
-    int32_t s, lv, m, pk;
+    int32_t m, pk;
     if (ui.intro) {                      /* die Eröffnung: bis sie durch ist, oder eine Taste / ein Knopf drückt */
         uint32_t t = now - ui.intro_at;
         if (t < INTRO_MS && !plat_keys() && !plat_buttons()) {
@@ -1959,10 +1724,6 @@ void app_frame(void)
         ann_say(t, 0, ANN_NOW);
     }
     ann_tick(now);
-    if (ui.playing != (uint8_t)eng.running) {
-        ui.playing = (uint8_t)eng.running;
-        ui.redraw |= R_HEAD;
-    }
     if (ui.saving && now > ui.save_until) {
         ui.saving = 0;
         ui.redraw |= R_OLED;
@@ -1976,14 +1737,6 @@ void app_frame(void)
     if (pk != ui.peak_drawn) {           /* der Pegel im Kopf */
         ui.peak_drawn = pk;
         ui.redraw |= R_HEAD;
-    }
-    s = mn_step_now(&eng);
-    lv = (int32_t)(eng.level_now * 8.0f);
-    if (s != ui.step_drawn || lv != ui.lvl_drawn) {
-        ui.step_drawn = s;
-        ui.lvl_drawn = lv;
-        if (ui.page == PG_SEQ1 || ui.page == PG_SEQ2)
-            ui.redraw |= R_OLED;
     }
     if (ui.msg_until && now >= ui.msg_until) {
         ui.msg_until = 0;
@@ -2020,8 +1773,8 @@ void app_frame(void)
             ui.hot = 0;
         }
     }
-    /* gespeichert nur, wenn der Sequencer steht: Flash schreiben hält den Audio-Interrupt an */
-    if (!ui.playing && set_dirty && now - dirty_at > 1500u)
+    /* gespeichert nur, wenn keine Note klingt: Flash schreiben hält den Audio-Interrupt an */
+    if (!eng.gate && set_dirty && now - dirty_at > 1500u)
         settings_save();
     if (ui.redraw) {
         uint32_t r = ui.redraw;
@@ -2041,11 +1794,7 @@ int app_expect(const char *what, int *got)
         *got = edit.p[P_AA];
         return 1;
     }
-    if (!strcmp(what, "playing"))
-        *got = ui.playing;
-    else if (!strcmp(what, "step"))
-        *got = mn_step_now(&eng);
-    else if (!strcmp(what, "page"))
+    if (!strcmp(what, "page"))
         *got = ui.page;
     else if (!strcmp(what, "slot"))
         *got = set.slot;
@@ -2053,12 +1802,6 @@ int app_expect(const char *what, int *got)
         *got = set.edited;
     else if (!strcmp(what, "bpm"))
         *got = edit.bpm;
-    else if (!strcmp(what, "len"))
-        *got = mn_seq_len(&eng);
-    else if (!strcmp(what, "rec"))
-        *got = ui.rec;
-    else if (!strcmp(what, "ssel"))
-        *got = ui.ssel;
     else if (!strcmp(what, "note"))
         *got = eng.note;
     else if (!strcmp(what, "gate"))
@@ -2069,8 +1812,6 @@ int app_expect(const char *what, int *got)
         *got = set_dirty;
     else if (!strcmp(what, "dest"))
         *got = ui.dest[0];
-    else if (!strncmp(what, "seqnote", 7))
-        *got = edit.seq[atoi(what + 7) - 1].note;
     else if (!strncmp(what, "lvl", 3))   /* lvlMD: Modulator M, Ziel D */
         *got = edit.lvl[what[3] - '1'][atoi(what + 4)];
     else if (what[0] == 'p' && what[1] >= '0' && what[1] <= '9')   /* pN: Parameter N */
