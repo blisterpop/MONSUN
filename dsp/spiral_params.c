@@ -12,7 +12,7 @@ const char *const MN_MODE_NAME[MN_NMODES] = {"LFO", "ENV", "RANDOM", "STEP"};
 const char *const MN_X1_NAME[MN_NX1] = {"HARD CLIP", "FOLDBACK", "S-CURVE", "TRI CLIP", "SHRED", "BIT CRUSH"};
 const char *const MN_X2_NAME[MN_NX2] = {"CHORUS", "ENSEMBLE", "FLANGER"};
 const char *const MN_X3_NAME[MN_NX3] = {"DELAY", "PING PONG", "LARGE REV", "SOFT REV"};
-const char *const MN_FT_NAME[MN_NFT] = {"LADDER", "MS-20", "SVF", "DIODE"};   /* SPIRALED */
+const char *const MN_FT_NAME[MN_NFT] = {"LADD", "MS", "VARI", "DIODE"};   /* SPIRALED (names: Jimmy, 13 Dec 2026) */
 const char *const MN_DEST_NAME[MN_NDEST] = {"CV", "CV1", "CV2", "WAV", "CUT", "VCA", "FX1", "FFM", "FX2", "FX3",
                                             "RES", "EGL", "HPF"};
 const char *const MN_DEST_LONG[MN_NDEST] = {"PITCH", "VCO 1 PITCH", "VCO 2 PITCH", "WAVE", "CUTOFF", "VCA",
@@ -84,11 +84,12 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"FX3 Mix", "MIX", 0, MK_UNI, 0, 0},
     {"FX3 Sync", "SYNC", 127, MK_SW, 2, SW_SYNC3},
     MOD_PARAMS("1"), MOD_PARAMS("2"), MOD_PARAMS("3"),
-    /* SPIRAL: defaults = Jimmy's saved knobs in Spiral-A.als (Blend 0.59, Juice 2.87, Spin 685 Hz, Warp 70.9 Hz) */
+    /* SPIRAL: defaults = Jimmy's saved knobs in Spiral-A.als (Blend 0.59, Spin 685 Hz, Warp 70.9 Hz -> 71.3 Hz, the nearest
+     * step on the 4 .. 100 Hz knob); JUICE 0.25 (Jimmy, phase 3a; Spiral-A's 2.87 is outside the new range) */
     {"Spiral Blend", "BLEND", 75, MK_UNI, 0, 0},
-    {"Spiral Juice", "JUICE", 73, MK_UNI, 0, 0},
+    {"Spiral Juice", "JUICE", 42, MK_UNI, 0, 0},   /* 0.248 */
     {"Spiral Spin", "SPIN", 87, MK_UNI, 0, 0},
-    {"Spiral Warp", "WARP", 90, MK_UNI, 0, 0},
+    {"Spiral Warp", "WARP", 89, MK_UNI, 0, 0},
     /* SPIRALED (phase 3): the filter switcher. Defaults keep the LADDER as it was (DRIVE x1, 24 dB, MONSUN's bass) */
     {"Filter Type", "FILTER", 0, MK_LIST, MN_NFT, MN_FT_NAME},
     {"Filter Drive", "DRIVE", 64, MK_UNI, 0, 0},
@@ -160,8 +161,10 @@ void mn_patch_init(mn_patch *pt)
 
 /* SPIRAL: knob 0..127 -> the Max device's ranges (live.dial, linear) */
 float mn_spin_hz(int v) { return (float)v * (1000.0f / 127.0f); }
-float mn_warp_hz(int v) { return (float)v * (100.0f / 127.0f); }
-float mn_juice(int v) { return (float)v * (5.0f / 127.0f); }
+/* SPIRALED phase 3a (Jimmy, 13 Dec 2026): narrowed to the sweet spots, like a Live macro: WARP 4 .. 100 Hz (was 0 .. 100),
+ * JUICE 0 .. 0.75 (was 0 .. 5; Jimmy tried 0 .. 0.5 and 0 .. 1.0 first) */
+float mn_warp_hz(int v) { return 4.0f + (float)v * (96.0f / 127.0f); }
+float mn_juice(int v) { return (float)v * (0.75f / 127.0f); }
 /* SPIRALED: DRIVE 0..127 -> input gain x0.18 .. x5.6 (64 = x1, as before) */
 float mn_drive(int v) { return mn_exp2(((float)v - 64.0f) * (2.5f / 64.0f)); }
 /* BASS 0..127 -> how much of the low end lost to resonance is given back (64 = MONSUN's 0.12; 127 ~ all of it) */

@@ -17,14 +17,15 @@ coefficients are driven by audio. Then a hard clip, and from there into the filt
 | Knob | What it does |
 | --- | --- |
 | **BLEND** | The plain saw against the saw times the spiral |
-| **JUICE** | An offset into the filter and how hard saw 2 drives it (0 .. 5) |
+| **JUICE** | An offset into the filter and how hard saw 2 drives it (0 .. 0.75) |
 | **SPIN** | The spiral's speed, 0 .. 1000 Hz |
-| **WARP** | The sine that sets the filter's first coefficient, 0 .. 100 Hz (its phase pushed by saw 2) |
+| **WARP** | The sine that sets the filter's first coefficient, 4 .. 100 Hz (its phase pushed by saw 2) |
 
 The idea came from the logarithmic spiral itself, which Jimmy was reading about while building the Max device in
 February 2025.
 
-The defaults are the knobs in Jimmy's `Spiral-A` Live set (59 %, 2.9, 685 Hz, 71 Hz). **VCO LVL** sets how hard the
+JUICE and WARP are narrower than on the Max device (0 .. 5, 0 .. 100 Hz), to where they sound best. The defaults
+are the knobs in Jimmy's `Spiral-A` Live set (59 %, 685 Hz, 71 Hz), with JUICE at 0.25. **VCO LVL** sets how hard the
 clipped Spiral drives the filter.
 
 ## The filters
@@ -36,14 +37,14 @@ for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay f
 
 | Filter | What it is | CHARACTER: K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
-| **LADDER** | MONSUN's 24 dB ladder low-pass (after Antti Huovilainen): four saturating stages; self-oscillates | DRIVE | SLOPE (24 .. 12 dB) | BASS | |
-| **MS-20** | A 12 dB low-pass whose resonance runs through a clipping feedback path, so it screams near the top; it takes HP CUT / HP RES as its own resonant high-pass in front (which screams too) | DRIVE | HP CUT | HP RES | BITE |
-| **SVF** | A clean 12 dB state-variable filter; never self-oscillates | DRIVE | MORPH (LP, BP, HP) | | |
+| **LADD** | MONSUN's 24 dB ladder low-pass (after Antti Huovilainen): four saturating stages; self-oscillates | DRIVE | SLOPE (24 .. 12 dB) | BASS | |
+| **MS** | MS-20 style: a 12 dB low-pass whose resonance runs through a clipping feedback path, so it screams near the top; it takes HP CUT / HP RES as its own resonant high-pass in front (which screams too) | DRIVE | HP CUT | HP RES | BITE |
+| **VARI** | A clean 12 dB state-variable filter; never self-oscillates | DRIVE | MORPH (LP, BP, HP) | | |
 | **DIODE** | A diode ladder, TB-303 style: four stages that load each other, a soft slope and a rounder resonance | DRIVE | BASS | | |
 
 **DRIVE** pushes the filter's input (x0.2 .. x5.6, x1 in the middle); below x1 it is cleaner, above rougher, at about
-the same level. **BASS** gives back the low end that resonance takes away. **BITE** makes the MS-20's clipping harder
-and lopsided. The defaults leave the LADDER exactly as it was.
+the same level. **BASS** gives back the low end that resonance takes away. **BITE** makes the MS's clipping harder
+and lopsided. The defaults leave the LADD exactly as it was.
 
 ## Envelopes and the rest
 
@@ -78,7 +79,7 @@ nothing: there is nothing to start.
 
 ## The effects
 
-A 2-pole **high-pass** (HP CUT on the filter page; with the MS-20 it moves inside the filter), then
+A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside the filter), then
 
 - **FX1** HARD CLIP, FOLDBACK, S-CURVE, TRI CLIP, SHRED, BIT CRUSH: GAIN, LVL, MIX (for the crusher: RATE, BITS)
 - **FX2** CHORUS, ENSEMBLE, FLANGER: DEPTH, SPD, MIX; WIDTH and FEED on FX MORE
@@ -110,7 +111,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS-20 it moves insid
 | SAVE | Save: PRESET picks the slot, SAVE again saves (any other button cancels) |
 | REC | Held 1 s: the factory preset |
 | OCT- / OCT+ | The keys' octave |
-| ALGORITHM | The filter: LADDER, MS-20, SVF, DIODE, on every page |
+| ALGORITHM | The filter: LADD, MS, VARI, DIODE, on every page |
 | SEQ | The filter's CHARACTER page, and back |
 | PLAY, ARP | Free (MONSUN's STORM, sequencer, GROOVE and HOLD are gone) |
 
@@ -140,7 +141,7 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | PANEL 2 | 110 | 111 | 112 | 113 (FILTER) |
 | CHARACTER | 114 (DRIVE) | 115 | 116 | 117 |
 
-CC 115–117 follow the filter, as the knobs do: LADDER SLOPE, BASS; MS-20 HP CUT, HP RES, BITE; SVF MORPH; DIODE BASS.
+CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS; MS HP CUT, HP RES, BITE; VARI MORPH; DIODE BASS.
 
 **PROGRAM CHANGE** 0..15 picks the slot. The pages that only pick (M DEST, GLOBAL, SETTINGS) are left out, so SYNC and
 the STEP RATE have no CC.
