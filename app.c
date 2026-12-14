@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x32525053u            /* "SPR2" (SPIRAL: not MONSUN's settings; SPIRALED COLOR: was SPR1) */
-#define BANK_MAGIC 0x43525053u           /* "SPRC" (SPIRALED COLOR moved the patch layout by a byte: was SPRB) */
+#define SET_MAGIC 0x33525053u            /* "SPR3" (SPIRAL: not MONSUN's settings; SPIRALED COLOR + COL: was SPR1) */
+#define BANK_MAGIC 0x44525053u           /* "SPRD" (SPIRALED COLOR moved the patch layout by a byte, and COL/CV2 the destinations: was SPRB; SPRC = round 1 of PR #11, whose saves have CV2 and would play the wrong destinations) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
