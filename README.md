@@ -111,7 +111,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | ENV | **EG1 (FILT)**, **EG2 (AMP)** | ATTACK | DECAY | SUSTAIN | RELEASE |
 | ENV (after each EG) | **EG1 (FILT) DEST**, **EG2 (AMP) DEST** | DEST | LVL | | |
 | LFO | **M1**, **M1 DEST**, **M2**, **M2 DEST**, **M3**, **M3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / JITT/SMTH (STEP: RATE) |
-| EDIT | **SET** | GLIDE | VCO LVL | VCF TRACK | VCF FFM |
+| EDIT | **SET** | GLIDE | (free; VCO LVL is on PANEL 2) | VCF TRACK | VCF FFM |
 | EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | HP RES |
 | FX | **FX1**, **FX2**, **FX3**, **FX MORE** | TYPE | | | MIX |
 | GLO | **GLOBAL** | TEMPO | VEL>CUT | VEL>VCA | DLY SYNC |
@@ -128,7 +128,8 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | OCT- / OCT+ | The keys' octave |
 | ALGORITHM | The filter: LADD, MS, VARI, DIODE, on every page |
 | SEQ | The filter's CHARACTER page, and back |
-| PLAY, ARP | Free (MONSUN's STORM, sequencer, GROOVE and HOLD are gone) |
+| ARP | **HOLD** (latch): lit while on. Let go of the keys and the note keeps sounding; the next key you play starts afresh. Turning HOLD off lets the note go. Works for MIDI notes too. Not saved with the patch. |
+| PLAY | Free (MONSUN's STORM, sequencer and GROOVE are gone) |
 
 The sound you are working on saves itself once no note is sounding; the slots only with SAVE. The 16 factory presets
 are still MONSUN's (MONSUN, DARKSUB, ACIDRN, ...), played through Spiral; SPIRALED's own come later.
@@ -147,7 +148,7 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | M1 | 36 | 37 | 38 | 39 |
 | M2 | 40 | 41 | 42 | 43 |
 | M3 | 44 | 45 | 46 | 47 |
-| SET | 48 | 49 | 50 | 51 |
+| SET | 48 | (49: free) | 50 | 51 |
 | SET 2 | 52 | 53 | 54 | 55 |
 | FX1 DIST | 56 | 57 | 58 | 59 |
 | FX2 ENHANCE | 60 | 61 | 62 | 63 |

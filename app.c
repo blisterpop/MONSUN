@@ -149,7 +149,7 @@ static const kdef PAGE_K[NPAGES][4] = {
     {{K_PARAM, P_FA}, {K_PARAM, P_FD}, {K_PARAM, P_FS}, {K_PARAM, P_FR}},
     {{K_PARAM, P_AA}, {K_PARAM, P_AD}, {K_PARAM, P_AS}, {K_PARAM, P_AR}},
     {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}},          /* die Modulatoren: nach ihrem Modus (kdef_of) */
-    {{K_PARAM, P_GLIDE}, {K_PARAM, P_VCOLVL}, {K_PARAM, P_TRACK}, {K_PARAM, P_FFM}},
+    {{K_PARAM, P_GLIDE}, {K_NONE, 0}, {K_PARAM, P_TRACK}, {K_PARAM, P_FFM}},   /* SPIRALED: VCO LVL only on PANEL 2 */
     {{K_PARAM, P_VCALVL}, {K_PARAM, P_LEGATO}, {K_PARAM, P_GMODE}, {K_PARAM, P_HPRES}},
     {{K_PARAM, P_X1TYPE}, {K_PARAM, P_X1GAIN}, {K_PARAM, P_X1LVL}, {K_PARAM, P_X1MIX}},
     {{K_PARAM, P_X2TYPE}, {K_PARAM, P_X2DEPTH}, {K_PARAM, P_X2SPD}, {K_PARAM, P_X2MIX}},
@@ -173,6 +173,7 @@ static struct {
     uint32_t knob_at[4], enc_at[NE];
     uint32_t keys, btn;
     uint8_t page, redraw, back;          /* back: where SEQ returns to from FILTER CHARACTER */
+    uint8_t hold;                        /* SPIRALED: HOLD (ARP) */
     uint8_t intro;                       /* die Eröffnung läuft */
     uint32_t intro_at, frame;
     int32_t peak_drawn;
@@ -839,7 +840,16 @@ static void button(uint32_t i)
             page_set(PG_FCHAR);
         }
         break;
-    case B_REC: ui.rec_t = plat_ms(); break;   /* 1 s halten: das Werks-Preset (SPIRALED: PLAY, ARP are free) */
+    case B_ARP: {                        /* SPIRALED: HOLD (latch), lit while on; not saved */
+        uint32_t f;
+        ui.hold = !ui.hold;
+        f = plat_lock();
+        mn_hold(&eng, ui.hold);
+        plat_unlock(f);
+        app_say("HOLD", ui.hold ? "ON" : "OFF");
+        break;
+    }
+    case B_REC: ui.rec_t = plat_ms(); break;   /* 1 s halten: das Werks-Preset (SPIRALED: PLAY is free) */
     case B_SAVE:
         if (!ui.saving) {
             ui.saving = 1;
@@ -936,6 +946,8 @@ static void lights(void)
         btn |= 1u << B_SAVE;
     if (set.oct != 3)
         btn |= 1u << (set.oct > 3 ? B_OCTUP : B_OCTDN);
+    if (ui.hold)
+        btn |= 1u << B_ARP;              /* SPIRALED: HOLD on */
     for (k = 0; k < NKEYS; k++)          /* C-Tasten glimmen: Orientierung */
         if ((key_base() + (int)k) % 12 == 0)
             lit |= 1u << k;
