@@ -498,7 +498,7 @@ static void val_text(kdef d, char *t)
                 return;
             }
             text_cat(t, v > 64 ? "4K +" : "4K -");
-            dec1_text(v > 64 ? (float)(v - 64) * (4.0f / 63.0f) : (float)(64 - v) * (4.0f / 64.0f), t + txt_len(t));
+            dec1_text(v > 64 ? (float)(v - 64) * (8.0f / 63.0f) : (float)(64 - v) * (8.0f / 64.0f), t + txt_len(t));
             return;
         case P_FMORPH:
             text_cat(t, v < 6 ? "LP" : v < 58 ? "LP-BP" : v < 70 ? "BP" : v < 122 ? "BP-HP" : "HP");
@@ -570,7 +570,7 @@ static void val_text(kdef d, char *t)
     case K_LVL: {
         int dd = ui.dest[d.id];
         float b = ((float)v - 64.0f) / 63.0f;
-        if (dd <= D_CV2) {               /* Tonhöhe in Halbtönen */
+        if (dd <= D_CV1) {               /* Tonhöhe in Halbtönen */
             float s = b * (b < 0.0f ? -b : b) * 24.0f;
             if (s > 0.04f)
                 text_cat(t, "+");

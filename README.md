@@ -47,7 +47,7 @@ for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay f
 **DRIVE** pushes the filter's input (x0.2 .. x5.6, x1 in the middle); below x1 it is cleaner, above rougher, at about
 the same level. **BASS** gives back the low end that resonance takes away. **BITE** makes the MS's clipping harder
 and lopsided. **COLOR** tilts the top end after the filter, like two bands of a graphic EQ at 2 kHz and 4 kHz:
-right raises 4 kHz (up to +4 dB) and lowers 2 kHz by as much, left does the reverse, the middle is flat (FLAT,
+right raises 4 kHz (up to +8 dB) and lowers 2 kHz by as much, left does the reverse, the middle is flat (FLAT,
 switched off). The screen shows what 4 kHz gets. Not on MS, where K4 is BITE. The defaults leave the LADD exactly as it was.
 
 ## Envelopes and the rest
@@ -63,9 +63,10 @@ shows **ECO**.
 
 ## The modulators
 
-Three, M1 to M3: each has one source, and its own level to each of 19 destinations at once: the sound (CV, CV1, CV2,
-WAV, CUT, VCA, FX1, FFM, FX2, FX3, RES, EGL, HPF) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV).
-WAV moves BLEND. Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
+Three, M1 to M3: each has one source, and its own level to each of 19 destinations at once: the sound (CV, CV1,
+WAV, CUT, VCA, FX1, FFM, FX2, FX3, RES, EGL, HPF, COL) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV).
+WAV moves BLEND. CV moves the whole pitch (the filter's key tracking follows); CV1 only the Spiral's (the filter
+stays). COL moves COLOR by up to ±8 dB, on top of the knob (not on MS). Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
 it up or slows it down by up to 4 octaves (ENV: its times); its **LV** destination turns its output from nothing to
 double. So one modulator can move another's speed or depth, or its own.
 

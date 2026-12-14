@@ -32,3 +32,23 @@ midi B0 75 7F
 wait 30
 expect p92 127
 shot color_diode.png
+
+# COL: the 13th destination (after HPF; CV2 is gone), here from M1 (an LFO) at -10 steps
+tap LFO
+wait 30
+tap LFO
+wait 30
+expect page 5
+turn K1 20
+wait 30
+turn K1 -6
+wait 30
+expect dest 12
+turn K2 -10
+wait 30
+expect lvl112 54
+key 7 down 100
+wait 600
+shot color_m1dest_col.png
+key 7 up
+wait 200

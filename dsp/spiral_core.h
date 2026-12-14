@@ -44,7 +44,7 @@ enum {
     P_FTYPE, P_FDRIVE, P_FSLOPE, P_FBASS, P_FBITE, P_FMORPH,
     /* SPIRALED (phase 3b): each modulator's JITT/SMTH knob (64 = neither; left jitter, right smooth) */
     P_M1JS, P_M2JS, P_M3JS,
-    /* SPIRALED: COLOR, a 2-band tilt after the filter (2 kHz / 4 kHz, ±4 dB); not on MS */
+    /* SPIRALED: COLOR, a 2-band tilt after the filter (2 kHz / 4 kHz, ±8 dB); not on MS */
     P_FCOLOR,
     MN_NP
 };
@@ -75,13 +75,14 @@ extern const char *const MN_X1_NAME[MN_NX1], *const MN_X2_NAME[MN_NX2], *const M
 extern const char *const MN_FT_NAME[MN_NFT];
 
 /* die Ziele der Modulatoren (wie am Typhon; die drei letzten sind dort frei wählbar) */
-enum { D_CV, D_CV1, D_CV2, D_WAVE, D_CUT, D_VCA, D_FX1, D_FFM, D_FX2, D_FX3, D_RES, D_EGL, D_HPF,
+enum { D_CV, D_CV1, D_WAVE, D_CUT, D_VCA, D_FX1, D_FFM, D_FX2, D_FX3, D_RES, D_EGL, D_HPF,
+       D_COL,      /* SPIRALED: COLOR (CV2, MONSUN's VCO 2 pitch, removed: the Spiral voice has no second VCO) */
        D_M1R, D_M2R, D_M3R, D_M1L, D_M2L, D_M3L,   /* SPIRALED: the modulators' RATE and LVL, so they modulate each other */
        MN_NDEST };
 #define MN_NDEST_MAIN D_M1R
 /* SPIRALED (phase 3c): the sources with a level to each destination: M1..M3, then EG1 (FILT) and EG2 (AMP) */
 #define MN_NSRC 5
-#define MN_SRC_EG1 3                /* the first 13: the sound; the last 6: the MOD panel */
+#define MN_SRC_EG1 3                /* the first 13: the sound (SPIRALED: CV2 out, COL in); the last 6: the MOD panel */
 extern const char *const MN_DEST_NAME[MN_NDEST];
 extern const char *const MN_DEST_LONG[MN_NDEST];
 
@@ -180,8 +181,8 @@ typedef struct {
     mn_diode dio;                        /* SPIRALED: DIODE */
     int u_ftype;
     float u_drive, u_dmake, u_slope, u_bassf, u_bite, u_morph;
-    int col_on;                          /* SPIRALED: COLOR (two peaking biquads, 2 kHz and 4 kHz) */
-    float col_c[2][5], col_z[2][2];
+    int col_on, u_colok;                 /* SPIRALED: COLOR (two peaking biquads, 2 kHz and 4 kHz) */
+    float col_c[2][5], col_z[2][2], u_coldb, col_db;
     mn_adsr fe, ae;
     float hb[46];
     int hb_pos;
