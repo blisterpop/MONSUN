@@ -44,6 +44,8 @@ enum {
     P_FTYPE, P_FDRIVE, P_FSLOPE, P_FBASS, P_FBITE, P_FMORPH,
     /* SPIRALED (phase 3b): each modulator's JITT/SMTH knob (64 = neither; left jitter, right smooth) */
     P_M1JS, P_M2JS, P_M3JS,
+    /* SPIRALED: COLOR, a 2-band tilt after the filter (2 kHz / 4 kHz, ±4 dB); not on MS */
+    P_FCOLOR,
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -178,6 +180,8 @@ typedef struct {
     mn_diode dio;                        /* SPIRALED: DIODE */
     int u_ftype;
     float u_drive, u_dmake, u_slope, u_bassf, u_bite, u_morph;
+    int col_on;                          /* SPIRALED: COLOR (two peaking biquads, 2 kHz and 4 kHz) */
+    float col_c[2][5], col_z[2][2];
     mn_adsr fe, ae;
     float hb[46];
     int hb_pos;

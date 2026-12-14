@@ -103,6 +103,8 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"M1 Jitter/Smooth", "JITT/SMTH", 64, MK_BIP, 0, 0},
     {"M2 Jitter/Smooth", "JITT/SMTH", 64, MK_BIP, 0, 0},
     {"M3 Jitter/Smooth", "JITT/SMTH", 64, MK_BIP, 0, 0},
+    /* SPIRALED: COLOR (center flat; right: 4 kHz up, 2 kHz down; left: the reverse) */
+    {"Filter Color", "COLOR", 64, MK_BIP, 0, 0},
 };
 
 /* ------------------------------------------------------------- Umrechnungen --- */

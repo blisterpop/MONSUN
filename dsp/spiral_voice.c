@@ -317,6 +317,40 @@ static inline float spiral_step(mn_engine *e, float inc, float blend)
 static float nrm(int v) { return (float)v * (1.0f / 127.0f); }
 static float bipn(int v) { return mn_clamp(((float)v - 64.0f) / 63.0f, -1.0f, 1.0f); }
 
+/* SPIRALED: COLOR. Two RBJ peaking filters an octave apart, like two bands of a graphic EQ (Q 1.41, about an
+ * octave wide), turned opposite ways: 4 kHz gets +db, 2 kHz gets -db. db 0 (the knob centered) = off, exactly flat. */
+static void color_band(float *c, float hz, float db, float sr)
+{
+    float w = 6.2831853f * hz / sr, sn, cs, al, a, a0;
+    if (w > 1.5707963f)
+        w = 1.5707963f;
+    sn = mn_sin(w);
+    cs = mn_sin(1.5707963f - w);
+    al = sn * (1.0f / (2.0f * 1.41f));
+    a = mn_exp2(db * 0.0830482f);        /* 10^(db/40) */
+    a0 = 1.0f / (1.0f + al / a);
+    c[0] = (1.0f + al * a) * a0;
+    c[1] = -2.0f * cs * a0;
+    c[2] = (1.0f - al * a) * a0;
+    c[3] = -2.0f * cs * a0;
+    c[4] = (1.0f - al / a) * a0;
+}
+static float color_run(mn_engine *e, float x)
+{
+    int b;
+    for (b = 0; b < 2; b++) {           /* transposed direct form II */
+        float *c = e->col_c[b], *z = e->col_z[b], y = c[0] * x + z[0];
+        z[0] = c[1] * x - c[3] * y + z[1];
+        z[1] = c[2] * x - c[4] * y;
+        if (mn_abs(z[0]) < 1e-15f)
+            z[0] = 0.0f;
+        if (mn_abs(z[1]) < 1e-15f)
+            z[1] = 0.0f;
+        x = y;
+    }
+    return x;
+}
+
 static void voice_update(mn_engine *e)
 {
     const uint8_t *p = e->pt->p;
@@ -363,6 +397,23 @@ static void voice_update(mn_engine *e)
         e->u_bassf = mn_bassf(p[P_FBASS]);
         e->u_bite = nrm(p[P_FBITE]);
         e->u_morph = nrm(p[P_FMORPH]);
+        {   /* SPIRALED: COLOR; MS keeps BITE on that knob, so COLOR stays out there */
+            int v = p[P_FCOLOR];
+            float db = v > 64 ? (float)(v - 64) * (4.0f / 63.0f) : (float)(v - 64) * (4.0f / 64.0f);
+            int on = v != 64 && ft != FT_MS20;
+            if (on) {
+                /* the two bands overlap and take back a little of each other: x1.2125 so that 2 kHz and 4 kHz
+                 * really land at -db / +db (measured; ±4.0 dB at the ends, ±2.0 dB halfway) */
+                color_band(e->col_c[0], 2000.0f, -db * 1.2125f, e->sr);
+                color_band(e->col_c[1], 4000.0f, db * 1.2125f, e->sr);
+            }
+            if (on && !e->col_on) {
+                int b;
+                for (b = 0; b < 2; b++)
+                    e->col_z[b][0] = e->col_z[b][1] = 0.0f;
+            }
+            e->col_on = on;
+        }
     }
     e->u_hp = p[P_HPCUT] ? 0.01f + nrm(p[P_HPCUT]) * 10.0f : 0.0f;    /* 0: aus; sonst 20 Hz * 2^u (bis 7 kHz) */
     e->u_hpq = nrm(p[P_HPRES]);
@@ -520,6 +571,8 @@ static void voice_render(mn_engine *e, float *out, int n)
             }
             if (os == 2)
                 y = hb_push(e, ya, y);
+            if (e->col_on)                   /* SPIRALED: COLOR, after the filter, before the amp */
+                y = color_run(e, y);
             amp = mn_clamp(ae * velg + md[D_VCA], 0.0f, 1.5f) * amp_base;
             y *= amp;
             {   /* DC-Blocker */

@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x31525053u            /* "SPR1" (SPIRAL: not MONSUN's settings) */
-#define BANK_MAGIC 0x42525053u           /* "SPRB" */
+#define SET_MAGIC 0x32525053u            /* "SPR2" (SPIRAL: not MONSUN's settings; SPIRALED COLOR: was SPR1) */
+#define BANK_MAGIC 0x43525053u           /* "SPRC" (SPIRALED COLOR moved the patch layout by a byte: was SPRB) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -319,8 +319,8 @@ static kdef kdef_of(int k)
     kdef d = {K_NONE, 0};
     int m = mod_of_page(ui.page);
     if (ui.page == PG_FCHAR) {           /* SPIRALED: DRIVE, then what this filter type has */
-        static const uint8_t FK[MN_NFT][3] = {{P_FSLOPE, P_FBASS, 0}, {P_HPCUT, P_HPRES, P_FBITE},
-                                              {P_FMORPH, 0, 0}, {P_FBASS, 0, 0}};
+        static const uint8_t FK[MN_NFT][3] = {{P_FSLOPE, P_FBASS, P_FCOLOR}, {P_HPCUT, P_HPRES, P_FBITE},
+                                              {P_FMORPH, 0, P_FCOLOR}, {P_FBASS, 0, P_FCOLOR}};
         int ft = mn_list_index(P_FTYPE, edit.p[P_FTYPE]);
         d.kind = K_PARAM;
         d.id = k ? FK[ft][k - 1] : P_FDRIVE;
@@ -492,6 +492,14 @@ static void val_text(kdef d, char *t)
         case P_FSLOPE: int_text(24 - (v * 12 + 63) / 127, t); text_cat(t, " DB"); return;
         case P_FBASS:
         case P_FBITE: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
+        case P_FCOLOR:                   /* SPIRALED: what 4 kHz gets (2 kHz the opposite) */
+            if (v == 64) {
+                text_cat(t, "FLAT");
+                return;
+            }
+            text_cat(t, v > 64 ? "4K +" : "4K -");
+            dec1_text(v > 64 ? (float)(v - 64) * (4.0f / 63.0f) : (float)(64 - v) * (4.0f / 64.0f), t + txt_len(t));
+            return;
         case P_FMORPH:
             text_cat(t, v < 6 ? "LP" : v < 58 ? "LP-BP" : v < 70 ? "BP" : v < 122 ? "BP-HP" : "HP");
             return;
