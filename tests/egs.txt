@@ -1,5 +1,5 @@
 # SPIRALED phase 3c: EG1 (FILT) and EG2 (AMP) as sources. ENV: EG1 (page 2), EG1 DEST (20), EG2 (3), EG2 DEST (21);
-# their levels are lvl4D (EG1) and lvl5D (EG2), D = the destination (3 WAV, 13 M1RT)
+# their levels are lvl4D (EG1) and lvl5D (EG2), D = the destination (2 WAV, 12 COL, 13 M1RT; CV2 is gone)
 wait 2600
 tap ENV
 wait 30

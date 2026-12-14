@@ -39,14 +39,16 @@ for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay f
 
 | Filter | What it is | CHARACTER: K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
-| **LADD** | MONSUN's 24 dB ladder low-pass (after Antti Huovilainen): four saturating stages; self-oscillates | DRIVE | SLOPE (24 .. 12 dB) | BASS | |
+| **LADD** | MONSUN's 24 dB ladder low-pass (after Antti Huovilainen): four saturating stages; self-oscillates | DRIVE | SLOPE (24 .. 12 dB) | BASS | COLOR |
 | **MS** | MS-20 style: a 12 dB low-pass whose resonance runs through a clipping feedback path, so it screams near the top; it takes HP CUT / HP RES as its own resonant high-pass in front (which screams too) | DRIVE | HP CUT | HP RES | BITE |
-| **VARI** | A clean 12 dB state-variable filter; never self-oscillates | DRIVE | MORPH (LP, BP, HP) | | |
-| **DIODE** | A diode ladder, TB-303 style: four stages that load each other, a soft slope and a rounder resonance | DRIVE | BASS | | |
+| **VARI** | A clean 12 dB state-variable filter; never self-oscillates | DRIVE | MORPH (LP, BP, HP) | | COLOR |
+| **DIODE** | A diode ladder, TB-303 style: four stages that load each other, a soft slope and a rounder resonance | DRIVE | BASS | | COLOR |
 
 **DRIVE** pushes the filter's input (x0.2 .. x5.6, x1 in the middle); below x1 it is cleaner, above rougher, at about
 the same level. **BASS** gives back the low end that resonance takes away. **BITE** makes the MS's clipping harder
-and lopsided. The defaults leave the LADD exactly as it was.
+and lopsided. **COLOR** tilts the top end after the filter, with two wide bands (about two octaves each) at 2 kHz and 4 kHz:
+right raises 4 kHz (up to +8 dB) and lowers 2 kHz by as much, left does the reverse, the middle is flat (FLAT,
+switched off). The screen shows what 4 kHz gets. Not on MS, where K4 is BITE. The defaults leave the LADD exactly as it was.
 
 ## Envelopes and the rest
 
@@ -61,9 +63,10 @@ shows **ECO**.
 
 ## The modulators
 
-Three, M1 to M3: each has one source, and its own level to each of 19 destinations at once: the sound (CV, CV1, CV2,
-WAV, CUT, VCA, FX1, FFM, FX2, FX3, RES, EGL, HPF) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV).
-WAV moves BLEND. Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
+Three, M1 to M3: each has one source, and its own level to each of 19 destinations at once: the sound (CV, CV1,
+WAV, CUT, VCA, FX1, FFM, FX2, FX3, RES, EGL, HPF, COL) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV).
+WAV moves BLEND. CV moves the whole pitch (the filter's key tracking follows); CV1 only the Spiral's (the filter
+stays). COL moves COLOR by up to ±8 dB, on top of the knob (not on MS). Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
 it up or slows it down by up to 4 octaves (ENV: its times); its **LV** destination turns its output from nothing to
 double. So one modulator can move another's speed or depth, or its own.
 
@@ -153,7 +156,8 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | PANEL 2 | 110 | 111 | 112 | 113 (FILTER) |
 | CHARACTER | 114 (DRIVE) | 115 | 116 | 117 |
 
-CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS; MS HP CUT, HP RES, BITE; VARI MORPH; DIODE BASS.
+CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS, COLOR; MS HP CUT, HP RES, BITE;
+VARI MORPH, (none), COLOR; DIODE BASS, (none), COLOR.
 
 **PROGRAM CHANGE** 0..15 picks the slot. The pages that only pick (M DEST, EG DEST, GLOBAL, SETTINGS) are left out, so SYNC,
 JITT/SMTH and the STEP RATE have no CC.

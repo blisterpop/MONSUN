@@ -1,0 +1,54 @@
+# SPIRALED: COLOR, CHARACTER K4 on LADD, VARI, DIODE (MS keeps BITE there); MIDI: CC 117
+wait 2600
+tap SEQ
+wait 30
+expect page 19
+turn K4 20
+wait 30
+expect p92 124
+shot color_ladd.png
+key 7 down 100
+wait 400
+key 7 up
+turn K4 -40
+wait 30
+expect p92 4
+shot color_ladd_left.png
+turn ALGO 1
+wait 60
+expect p83 42
+turn K4 10
+wait 30
+expect p92 4
+shot color_ms_bite.png
+turn ALGO 1
+wait 60
+expect p83 85
+shot color_vari.png
+turn ALGO 1
+wait 60
+expect p83 127
+midi B0 75 7F
+wait 30
+expect p92 127
+shot color_diode.png
+
+# COL: the 13th destination (after HPF; CV2 is gone), here from M1 (an LFO) at -10 steps
+tap LFO
+wait 30
+tap LFO
+wait 30
+expect page 5
+turn K1 20
+wait 30
+turn K1 -6
+wait 30
+expect dest 12
+turn K2 -10
+wait 30
+expect lvl112 54
+key 7 down 100
+wait 600
+shot color_m1dest_col.png
+key 7 up
+wait 200

@@ -14,7 +14,7 @@ DVS	divisions
 LENG	length
 CV	pitch
 CV1	pitch 1
-CV2	pitch 2
+COL	color
 WAV	wave
 RES	resonance
 EGL	E G level

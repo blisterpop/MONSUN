@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x31525053u            /* "SPR1" (SPIRAL: not MONSUN's settings) */
-#define BANK_MAGIC 0x42525053u           /* "SPRB" */
+#define SET_MAGIC 0x33525053u            /* "SPR3" (SPIRAL: not MONSUN's settings; SPIRALED COLOR + COL: was SPR1) */
+#define BANK_MAGIC 0x44525053u           /* "SPRD" (SPIRALED COLOR moved the patch layout by a byte, and COL/CV2 the destinations: was SPRB; SPRC = round 1 of PR #11, whose saves have CV2 and would play the wrong destinations) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -319,8 +319,8 @@ static kdef kdef_of(int k)
     kdef d = {K_NONE, 0};
     int m = mod_of_page(ui.page);
     if (ui.page == PG_FCHAR) {           /* SPIRALED: DRIVE, then what this filter type has */
-        static const uint8_t FK[MN_NFT][3] = {{P_FSLOPE, P_FBASS, 0}, {P_HPCUT, P_HPRES, P_FBITE},
-                                              {P_FMORPH, 0, 0}, {P_FBASS, 0, 0}};
+        static const uint8_t FK[MN_NFT][3] = {{P_FSLOPE, P_FBASS, P_FCOLOR}, {P_HPCUT, P_HPRES, P_FBITE},
+                                              {P_FMORPH, 0, P_FCOLOR}, {P_FBASS, 0, P_FCOLOR}};
         int ft = mn_list_index(P_FTYPE, edit.p[P_FTYPE]);
         d.kind = K_PARAM;
         d.id = k ? FK[ft][k - 1] : P_FDRIVE;
@@ -492,6 +492,14 @@ static void val_text(kdef d, char *t)
         case P_FSLOPE: int_text(24 - (v * 12 + 63) / 127, t); text_cat(t, " DB"); return;
         case P_FBASS:
         case P_FBITE: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
+        case P_FCOLOR:                   /* SPIRALED: what 4 kHz gets (2 kHz the opposite) */
+            if (v == 64) {
+                text_cat(t, "FLAT");
+                return;
+            }
+            text_cat(t, v > 64 ? "4K +" : "4K -");
+            dec1_text(v > 64 ? (float)(v - 64) * (8.0f / 63.0f) : (float)(64 - v) * (8.0f / 64.0f), t + txt_len(t));
+            return;
         case P_FMORPH:
             text_cat(t, v < 6 ? "LP" : v < 58 ? "LP-BP" : v < 70 ? "BP" : v < 122 ? "BP-HP" : "HP");
             return;
@@ -562,7 +570,7 @@ static void val_text(kdef d, char *t)
     case K_LVL: {
         int dd = ui.dest[d.id];
         float b = ((float)v - 64.0f) / 63.0f;
-        if (dd <= D_CV2) {               /* Tonhöhe in Halbtönen */
+        if (dd <= D_CV1) {               /* Tonhöhe in Halbtönen */
             float s = b * (b < 0.0f ? -b : b) * 24.0f;
             if (s > 0.04f)
                 text_cat(t, "+");
