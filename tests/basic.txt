@@ -34,13 +34,16 @@ turn SELECT 5
 wait 1000
 shot filter.png
 key 7 up
-# the filter envelope, then the amp envelope
+# the filter envelope, then the amp envelope (SPIRALED: EG1 (FILT), EG1 DEST (page 20), EG2 (AMP), EG2 DEST (21))
 key 7 down 100
 tap ENV
 wait 120
 expect page 2
 shot fenv.png
 key 7 up
+tap ENV
+wait 30
+expect page 20
 tap ENV
 wait 30
 expect page 3

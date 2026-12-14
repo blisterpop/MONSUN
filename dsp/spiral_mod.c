@@ -196,6 +196,13 @@ static void mods_run(mn_engine *e, int n)
             for (dd = 0; dd < MN_NDEST; dd++)
                 e->md[dd] += out * e->lvl[m][dd];
     }
+    /* SPIRALED (phase 3c): EG1 (FILT) and EG2 (AMP) as sources too, 0..1 as they stand now (besides their own jobs:
+     * EG1 on the cutoff by EG LEVEL, EG2 on the volume) */
+    for (m = MN_SRC_EG1; m < MN_NSRC; m++) {
+        float out = m == MN_SRC_EG1 ? e->fe.level : e->ae.level;
+        for (dd = 0; dd < MN_NDEST; dd++)
+            e->md[dd] += out * e->lvl[m][dd];
+    }
 }
 
 float mn_mod_out(const mn_engine *e, int m) { return m >= 0 && m < 3 ? e->mod[m].held : 0.0f; }

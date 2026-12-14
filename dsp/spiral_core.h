@@ -76,7 +76,10 @@ extern const char *const MN_FT_NAME[MN_NFT];
 enum { D_CV, D_CV1, D_CV2, D_WAVE, D_CUT, D_VCA, D_FX1, D_FFM, D_FX2, D_FX3, D_RES, D_EGL, D_HPF,
        D_M1R, D_M2R, D_M3R, D_M1L, D_M2L, D_M3L,   /* SPIRALED: the modulators' RATE and LVL, so they modulate each other */
        MN_NDEST };
-#define MN_NDEST_MAIN D_M1R                /* the first 13: the sound; the last 6: the MOD panel */
+#define MN_NDEST_MAIN D_M1R
+/* SPIRALED (phase 3c): the sources with a level to each destination: M1..M3, then EG1 (FILT) and EG2 (AMP) */
+#define MN_NSRC 5
+#define MN_SRC_EG1 3                /* the first 13: the sound; the last 6: the MOD panel */
 extern const char *const MN_DEST_NAME[MN_NDEST];
 extern const char *const MN_DEST_LONG[MN_NDEST];
 
@@ -97,7 +100,7 @@ typedef struct {
     char name[MN_NAMELEN];               /* 7 Zeichen wie am Typhon, mit 0 */
     uint16_t bpm;                        /* 30..300 */
     uint8_t p[MN_NP];
-    uint8_t lvl[3][MN_NDEST];            /* der LVL jedes Modulators zu jedem Ziel: 64 = 0 */
+    uint8_t lvl[MN_NSRC][MN_NDEST];      /* der LVL jedes Modulators zu jedem Ziel: 64 = 0 (SPIRALED: + EG1, EG2) */
     uint8_t mstep[3][MN_MSTEPS];         /* die Werte der Step-Modulatoren 0..127 */
 } mn_patch;
 
@@ -189,7 +192,7 @@ typedef struct {
     float u_wave, u_tune2, u_cut, u_res, u_egl, u_track, u_ffm, u_vco, u_vca, u_velcut, u_velvca;
     float u_glide, u_hp, u_hpq;
     int legato, auto_glide;
-    float lvl[3][MN_NDEST];
+    float lvl[MN_NSRC][MN_NDEST];
     /* der Takt (SPIRAL: no sequencer; the tempo is TEMPO or incoming MIDI clock) */
     uint32_t counter, last_clock;
     float ext_bpm;

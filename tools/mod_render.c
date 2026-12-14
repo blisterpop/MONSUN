@@ -6,6 +6,9 @@
  *   mod_jitt.wav    the same TRI, JITT 60 %
  *   mod_smth.wav    M1 LFO SQUARE at ~0.45 Hz, SMTH 60 %
  *   mod_cross.wav   M1 TRI on CUTOFF, its RATE moved by M2 (a slow TRI on M1 RATE), its LVL by M3 (WNDR on M1 LVL)
+ * (phase 3c) notes every 1.5 s, held 0.8 s:
+ *   mod_eg1_wav.wav EG1 (FILT) also on WAV (BLEND), M1 off
+ *   mod_eg2_m1rt.wav EG2 (AMP) on M1 RATE: M1's TRI on CUTOFF speeds up with each note and slows as it fades
  * and mods.csv: M1..M3's outputs every 10 ms for each file (to draw them).
  * cc -O2 -Idsp dsp/spiral_core.c tools/mod_render.c -lm -o mod_render && ./mod_render out/ */
 #include "spiral_core.h"
@@ -62,7 +65,16 @@ static void render(const char *dir, const char *name, int kind, FILE *csv)
     P.p[P_AS] = 127;
     P.p[P_X1MIX] = P.p[P_X2MIX] = P.p[P_X3MIX] = 0;
     lfo(0, kind == 0 ? LW_WNDR : kind == 3 ? LW_SQR : LW_TRI, 50);   /* ~0.45 Hz */
-    P.lvl[0][D_CUT] = 110;
+    P.lvl[0][D_CUT] = kind == 5 ? 64 : 110;
+    if (kind == 5) {                     /* EG1 on WAV, its usual cutoff sweep too */
+        P.p[P_EGLVL] = 100;
+        P.p[P_FD] = 80;
+        P.lvl[MN_SRC_EG1][D_WAVE] = 127;
+    }
+    if (kind == 6) {                     /* EG2 on M1 RATE */
+        P.p[P_AR] = 90;
+        P.lvl[MN_SRC_EG1 + 1][D_M1R] = 120;
+    }
     if (kind == 2)
         P.p[P_M1JS] = 26;                /* JITT 60 % */
     if (kind == 3)
@@ -75,10 +87,15 @@ static void render(const char *dir, const char *name, int kind, FILE *csv)
     }
     mn_init(&E, SR, &P);
     mn_fx_memory(&E, DL, DR, CHO, REV);
-    mn_note_on(&E, 45, 100);
+    if (kind < 5)
+        mn_note_on(&E, 45, 100);
     for (i = 0, k = 0; i < frames; i += BLOCK, k++) {
         float l[BLOCK], r[BLOCK];
         int j, n = frames - i < BLOCK ? frames - i : BLOCK;
+        if (kind >= 5 && i % (SR * 3 / 2) < BLOCK)
+            mn_note_on(&E, 45 + (i / (SR * 3 / 2)) % 3 * 5, 100);
+        if (kind >= 5 && (i - SR * 4 / 5) % (SR * 3 / 2) < BLOCK && i >= SR * 4 / 5)
+            mn_all_off(&E);
         mn_render(&E, l, r, n);
         for (j = 0; j < n; j++) {
             BUF[(i + j) * 2] = l[j];
@@ -95,7 +112,7 @@ static void render(const char *dir, const char *name, int kind, FILE *csv)
 
 int main(int argc, char **argv)
 {
-    static const char *const N[5] = {"wndr", "tri", "jitt", "smth", "cross"};
+    static const char *const N[7] = {"wndr", "tri", "jitt", "smth", "cross", "eg1_wav", "eg2_m1rt"};
     const char *dir = argc > 1 ? argv[1] : ".";
     char path[512];
     FILE *csv;
@@ -104,7 +121,7 @@ int main(int argc, char **argv)
     csv = fopen(path, "w");
     if (csv)
         fprintf(csv, "file,t,m1,m2,m3\n");
-    for (i = 0; i < 5; i++)
+    for (i = 0; i < 7; i++)
         render(dir, N[i], i, csv);
     if (csv)
         fclose(csv);

@@ -46,16 +46,17 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"Cutoff", "CUTOFF", 80, MK_UNI, 0, 0},
     {"Resonance", "RESON", 20, MK_UNI, 0, 0},
     {"Filter EG Level", "EG LEVEL", 90, MK_BIP, 0, 0},
-    {"Filter Time", "FILT TIME", 64, MK_BIP, 0, 0},
-    {"Amp Time", "AMP TIME", 64, MK_BIP, 0, 0},
-    {"Filter Attack", "ATTACK", 0, MK_UNI, 0, 0},
-    {"Filter Decay", "DECAY", 50, MK_UNI, 0, 0},
-    {"Filter Sustain", "SUSTAIN", 40, MK_UNI, 0, 0},
-    {"Filter Release", "RELEASE", 40, MK_UNI, 0, 0},
-    {"Amp Attack", "ATTACK", 0, MK_UNI, 0, 0},
-    {"Amp Decay", "DECAY", 50, MK_UNI, 0, 0},
-    {"Amp Sustain", "SUSTAIN", 110, MK_UNI, 0, 0},
-    {"Amp Release", "RELEASE", 40, MK_UNI, 0, 0},
+    /* SPIRALED (phase 3c): FILTER EG -> EG1 (FILT), AMP EG -> EG2 (AMP) */
+    {"EG1 (Filt) Time", "EG1 TIME", 64, MK_BIP, 0, 0},
+    {"EG2 (Amp) Time", "EG2 TIME", 64, MK_BIP, 0, 0},
+    {"EG1 (Filt) Attack", "ATTACK", 0, MK_UNI, 0, 0},
+    {"EG1 (Filt) Decay", "DECAY", 50, MK_UNI, 0, 0},
+    {"EG1 (Filt) Sustain", "SUSTAIN", 40, MK_UNI, 0, 0},
+    {"EG1 (Filt) Release", "RELEASE", 40, MK_UNI, 0, 0},
+    {"EG2 (Amp) Attack", "ATTACK", 0, MK_UNI, 0, 0},
+    {"EG2 (Amp) Decay", "DECAY", 50, MK_UNI, 0, 0},
+    {"EG2 (Amp) Sustain", "SUSTAIN", 110, MK_UNI, 0, 0},
+    {"EG2 (Amp) Release", "RELEASE", 40, MK_UNI, 0, 0},
     {"Glide", "GLIDE", 0, MK_UNI, 0, 0},
     {"VCO Level", "VCO LVL", 100, MK_UNI, 0, 0},
     {"VCF Key Track", "VCF TRACK", 64, MK_UNI, 0, 0},
@@ -150,12 +151,12 @@ void mn_patch_init(mn_patch *pt)
         z[i] = 0;
     for (i = 0; i < MN_NP; i++)           /* bei Listen steht im Standardwert der Eintrag */
         pt->p[i] = MN_PARAMS[i].kind == MK_LIST ? (uint8_t)mn_list_value(i, MN_PARAMS[i].def) : MN_PARAMS[i].def;
-    for (m = 0; m < 3; m++) {
+    for (m = 0; m < MN_NSRC; m++)
         for (i = 0; i < MN_NDEST; i++)
             pt->lvl[m][i] = 64;
+    for (m = 0; m < 3; m++)
         for (i = 0; i < MN_MSTEPS; i++)
             pt->mstep[m][i] = 64;
-    }
     pt->bpm = 120;
     {
         const char *n = "INIT";

@@ -368,7 +368,7 @@ static void voice_update(mn_engine *e)
     e->u_hpq = nrm(p[P_HPRES]);
     adsr_set(&e->fe, p[P_FA], p[P_FD], p[P_FS], p[P_FR], time_scale(bipn(p[P_FTIME])), e->sr);
     adsr_set(&e->ae, p[P_AA], p[P_AD], p[P_AS], p[P_AR], time_scale(bipn(p[P_ATIME])), e->sr);
-    for (m = 0; m < 3; m++)
+    for (m = 0; m < MN_NSRC; m++)        /* (SPIRALED: + EG1, EG2) */
         for (d = 0; d < MN_NDEST; d++) {
             float l = bipn(e->pt->lvl[m][d]);
             if (d <= D_CV2)                  /* Tonhöhe: fein um 0 (Vibrato), bis ±24 Halbtöne am Rand */
