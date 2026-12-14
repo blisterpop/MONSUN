@@ -46,7 +46,7 @@ for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay f
 
 **DRIVE** pushes the filter's input (x0.2 .. x5.6, x1 in the middle); below x1 it is cleaner, above rougher, at about
 the same level. **BASS** gives back the low end that resonance takes away. **BITE** makes the MS's clipping harder
-and lopsided. **COLOR** tilts the top end after the filter, like two bands of a graphic EQ at 2 kHz and 4 kHz:
+and lopsided. **COLOR** tilts the top end after the filter, with two wide bands (about two octaves each) at 2 kHz and 4 kHz:
 right raises 4 kHz (up to +8 dB) and lowers 2 kHz by as much, left does the reverse, the middle is flat (FLAT,
 switched off). The screen shows what 4 kHz gets. Not on MS, where K4 is BITE. The defaults leave the LADD exactly as it was.
 

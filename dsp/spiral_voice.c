@@ -317,8 +317,8 @@ static inline float spiral_step(mn_engine *e, float inc, float blend)
 static float nrm(int v) { return (float)v * (1.0f / 127.0f); }
 static float bipn(int v) { return mn_clamp(((float)v - 64.0f) / 63.0f, -1.0f, 1.0f); }
 
-/* SPIRALED: COLOR. Two RBJ peaking filters an octave apart, like two bands of a graphic EQ (Q 1.41, about an
- * octave wide), turned opposite ways: 4 kHz gets +db, 2 kHz gets -db (±8 dB). db 0 = off, exactly flat.
+/* SPIRALED: COLOR. Two RBJ peaking filters an octave apart (Q 0.67, about two octaves wide: below 2 kHz down to
+ * ~500 Hz and above 4 kHz up to ~12 kHz move too), turned opposite ways: 4 kHz gets +db, 2 kHz gets -db (±8 dB). db 0 = off, exactly flat.
  * The knob plus the COL destination (±8 dB at full LVL), worked out once per block of 8 samples. */
 static void color_band(float *c, float hz, float db, float sr)
 {
@@ -327,7 +327,7 @@ static void color_band(float *c, float hz, float db, float sr)
         w = 1.5707963f;
     sn = mn_sin(w);
     cs = mn_sin(1.5707963f - w);
-    al = sn * (1.0f / (2.0f * 1.41f));
+    al = sn * (1.0f / (2.0f * 0.67f));
     a = mn_exp2(db * 0.0830482f);        /* 10^(db/40) */
     a0 = 1.0f / (1.0f + al / a);
     c[0] = (1.0f + al * a) * a0;
@@ -358,8 +358,8 @@ static void color_block(mn_engine *e, float mdc)
     int on = e->u_colok && mn_abs(db) > 0.01f;
     if (on && db != e->col_db) {
         /* the two bands overlap and take back a little of each other: driven harder so that 2 kHz and 4 kHz
-         * really land at -db / +db (measured: x1.209 at 1 dB .. x1.238 at 8 dB) */
-        float k = 1.209f + 0.00045f * db * db;
+         * really land at -db / +db (measured: x1.925 at 1 dB .. x1.939 at 8 dB) */
+        float k = 1.924f + 0.00023f * db * db;
         color_band(e->col_c[0], 2000.0f, -db * k, e->sr);
         color_band(e->col_c[1], 4000.0f, db * k, e->sr);
         e->col_db = db;
