@@ -1,0 +1,44 @@
+# SPIRALED phase 3b: WNDR (M1 LFO WAVE, p46), JITT/SMTH (M1 DEST K4, p89; 64 = off), and the MOD destinations
+# (DEST past HPF: 13 M1RT .. 18 M3LV, shown on their own panel)
+wait 2600
+expect p89 64
+tap LFO
+wait 30
+expect page 4
+turn K3 10
+wait 30
+expect p46 127
+key 7 down 100
+wait 600
+shot m1_wndr.png
+tap LFO
+wait 30
+expect page 5
+turn K4 -20
+wait 30
+expect p89 44
+shot m1dest_jitt.png
+turn K4 60
+wait 30
+expect p89 104
+turn K1 20
+wait 30
+expect dest 18
+turn K2 10
+wait 30
+expect lvl118 74
+turn K1 -5
+wait 30
+expect dest 13
+turn K2 -10
+wait 30
+expect lvl113 54
+wait 400
+shot m1dest_mod.png
+turn K1 -1
+wait 30
+expect dest 12
+shot m1dest_main.png
+key 7 up
+wait 200
+expect edited 1

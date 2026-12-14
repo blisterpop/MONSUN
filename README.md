@@ -57,18 +57,25 @@ shows **ECO**.
 
 ## The modulators
 
-Three, M1 to M3: each has one source, and its own level to each of 13 destinations at once (CV, CV1, CV2, WAV, CUT,
-VCA, FX1, FFM, FX2, FX3, RES, EGL, HPF). WAV moves BLEND. Pitch levels are fine around zero and reach ±24 semitones.
+Three, M1 to M3: each has one source, and its own level to each of 19 destinations at once: the sound (CV, CV1, CV2,
+WAV, CUT, VCA, FX1, FFM, FX2, FX3, RES, EGL, HPF) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV).
+WAV moves BLEND. Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
+it up or slows it down by up to 4 octaves (ENV: its times); its **LV** destination turns its output from nothing to
+double. So one modulator can move another's speed or depth, or its own.
 
 | Mode | K2 | K3 | K4 |
 | --- | --- | --- | --- |
-| LFO | RATE | WAVE: TRI, SQUARE, PULSE 25, TRAPEZ, CHAOS SAW | FADE (+ in, - out, far left: one cycle) |
+| LFO | RATE | WAVE: TRI, SQUARE, PULSE 25, TRAPEZ, CHAOS SAW, WNDR | FADE (+ in, - out, far left: one cycle) |
 | ENV | A | D/R | S |
 | RANDOM | RATE | LAG | PROB |
 | STEP | # (1..16 steps) | STEP | ->LVL |
 
-Their second page: **DEST** (choose a destination), **LVL** (its level), **SYNC** (FREE, KEY, BPM, BPM KEY), and in
-STEP mode **RATE**. With SYNC on FREE, the rates run 0.02 .. 50 Hz; on BPM, they are note lengths from **16 BARS** to
+**WNDR** is a slow random wander: each cycle it glides (never jumps) most of the way to a new random point.
+
+Their second page: **DEST** (choose a destination; past HPF the list turns to the MOD panel), **LVL** (its level),
+**SYNC** (FREE, KEY, BPM, BPM KEY), and **JITT/SMTH**: left of the middle adds jitter (random jumps, about 12 per
+cycle), right of the middle smooths the output (a lag up to 2 s), the middle does neither. In STEP mode K4 is **RATE**
+instead. With SYNC on FREE, the rates run 0.02 .. 50 Hz; on BPM, they are note lengths from **16 BARS** to
 **1/128**. The step modulator starts over with each note you play.
 
 ## Tempo
@@ -95,7 +102,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | SEQ | **CHARACTER** (SEQ again: back) | DRIVE | (by filter) | (by filter) | (by filter) |
 | SEL | **FILTER** | CUTOFF | RESON | EG LEVEL | HP CUT |
 | ENV | **FILTER EG** (ENV again: **AMP EG**) | ATTACK | DECAY | SUSTAIN | RELEASE |
-| LFO | **M1**, **M1 DEST**, **M2**, **M2 DEST**, **M3**, **M3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / RATE (STEP) |
+| LFO | **M1**, **M1 DEST**, **M2**, **M2 DEST**, **M3**, **M3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / JITT/SMTH (STEP: RATE) |
 | EDIT | **SET** | GLIDE | VCO LVL | VCF TRACK | VCF FFM |
 | EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | HP RES |
 | FX | **FX1**, **FX2**, **FX3**, **FX MORE** | TYPE | | | MIX |
@@ -143,8 +150,8 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 
 CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS; MS HP CUT, HP RES, BITE; VARI MORPH; DIODE BASS.
 
-**PROGRAM CHANGE** 0..15 picks the slot. The pages that only pick (M DEST, GLOBAL, SETTINGS) are left out, so SYNC and
-the STEP RATE have no CC.
+**PROGRAM CHANGE** 0..15 picks the slot. The pages that only pick (M DEST, GLOBAL, SETTINGS) are left out, so SYNC,
+JITT/SMTH and the STEP RATE have no CC.
 
 ## The sound core
 
@@ -152,9 +159,11 @@ the STEP RATE have no CC.
 
     cc -O2 -Idsp dsp/spiral_core.c tools/render_demo.c -lm -o render_demo && ./render_demo .
     cc -O2 -Idsp dsp/spiral_core.c tools/spiral_render.c -lm -o spiral_render && ./spiral_render .
+    cc -O2 -Idsp dsp/spiral_core.c tools/mod_render.c -lm -o mod_render && ./mod_render .
 
 `render_demo` plays every preset; `spiral_render` plays the `Spiral-A` clip for comparison with the Max device, and
-through each filter (`filter_*.wav`);
+through each filter (`filter_*.wav`); `mod_render` plays WNDR, JITT, SMTH and modulators modulating each other
+(`mod_*.wav`, and `mods.csv` with their shapes);
 `tools/knobcheck.c` turns every parameter from one end to the other and measures what changes.
 
 ## Building

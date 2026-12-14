@@ -6,7 +6,7 @@ static const char *const SW_ONOFF[2] = {"OFF", "ON"};
 static const char *const SW_SYNC3[2] = {"FREE", "BPM"};
 static const char *const GMODE_NAME[2] = {"ON", "AUTO"};
 static const char *const SYNC_NAME[4] = {"FREE", "KEY", "BPM", "BPM KEY"};
-static const char *const LWAVE_NAME[5] = {"TRI", "SQUARE", "PULSE 25", "TRAPEZ", "CHAOS SAW"};
+static const char *const LWAVE_NAME[MN_NLW] = {"TRI", "SQUARE", "PULSE 25", "TRAPEZ", "CHAOS SAW", "WNDR"};
 
 const char *const MN_MODE_NAME[MN_NMODES] = {"LFO", "ENV", "RANDOM", "STEP"};
 const char *const MN_X1_NAME[MN_NX1] = {"HARD CLIP", "FOLDBACK", "S-CURVE", "TRI CLIP", "SHRED", "BIT CRUSH"};
@@ -14,10 +14,11 @@ const char *const MN_X2_NAME[MN_NX2] = {"CHORUS", "ENSEMBLE", "FLANGER"};
 const char *const MN_X3_NAME[MN_NX3] = {"DELAY", "PING PONG", "LARGE REV", "SOFT REV"};
 const char *const MN_FT_NAME[MN_NFT] = {"LADD", "MS", "VARI", "DIODE"};   /* SPIRALED (names: Jimmy, 13 Dec 2026) */
 const char *const MN_DEST_NAME[MN_NDEST] = {"CV", "CV1", "CV2", "WAV", "CUT", "VCA", "FX1", "FFM", "FX2", "FX3",
-                                            "RES", "EGL", "HPF"};
+                                            "RES", "EGL", "HPF", "M1RT", "M2RT", "M3RT", "M1LV", "M2LV", "M3LV"};
 const char *const MN_DEST_LONG[MN_NDEST] = {"PITCH", "VCO 1 PITCH", "VCO 2 PITCH", "WAVE", "CUTOFF", "VCA",
                                             "FX1 MIX", "FILTER FM", "FX2 MIX", "FX3 MIX", "RESONANCE",
-                                            "EG LEVEL", "HIGH PASS"};
+                                            "EG LEVEL", "HIGH PASS", "M1 RATE", "M2 RATE", "M3 RATE",
+                                            "M1 LEVEL", "M2 LEVEL", "M3 LEVEL"};
 const char *const MN_DIV_NAME[MN_NDIV] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/4T",
                                           "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64", "1/128"};
 const float MN_DIV_BEATS[MN_NDIV] = {64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.6666667f, 0.5f, 0.3333333f, 0.25f,
@@ -29,7 +30,7 @@ const char *const MN_WAVE_NAME[MN_NWAVES] = {"TRI", "SAW", "2 SAW", "SAW+SQR", "
     {"M" n " Mode", "MODE", 0, MK_LIST, MN_NMODES, MN_MODE_NAME},                       \
     {"M" n " Sync", "SYNC", 0, MK_LIST, 4, SYNC_NAME},                                  \
     {"M" n " LFO Rate", "RATE", 60, MK_UNI, 0, 0},                                      \
-    {"M" n " LFO Wave", "WAVE", 0, MK_LIST, 5, LWAVE_NAME},                             \
+    {"M" n " LFO Wave", "WAVE", 0, MK_LIST, MN_NLW, LWAVE_NAME},                             \
     {"M" n " LFO Fade", "FADE", 64, MK_BIP, 0, 0},                                      \
     {"M" n " Env Attack", "A", 10, MK_UNI, 0, 0},                                       \
     {"M" n " Env Decay/Release", "D/R", 60, MK_UNI, 0, 0},                              \
@@ -97,6 +98,10 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"Filter Bass", "BASS", 64, MK_UNI, 0, 0},
     {"MS-20 Bite", "BITE", 0, MK_UNI, 0, 0},
     {"SVF Morph", "MORPH", 0, MK_UNI, 0, 0},
+    /* SPIRALED (phase 3b) */
+    {"M1 Jitter/Smooth", "JITT/SMTH", 64, MK_BIP, 0, 0},
+    {"M2 Jitter/Smooth", "JITT/SMTH", 64, MK_BIP, 0, 0},
+    {"M3 Jitter/Smooth", "JITT/SMTH", 64, MK_BIP, 0, 0},
 };
 
 /* ------------------------------------------------------------- Umrechnungen --- */
