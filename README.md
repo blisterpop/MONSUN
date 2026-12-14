@@ -1,9 +1,11 @@
 # SPIRALED
 
-A monophonic synth firmware for the M-VAVE FM-1 by **blisterpop** (Jimmy Lem). Its voice is Jimmy's **Spiral**, a Max
-for Live synth from February 2025; around it, the filter, envelopes, modulators, effects and screens of
-[MONSUN](https://github.com/swtdr34mz-afk/MONSUN) by swtdr34mz, which this is a fork of. Built on
-[fm1-base](https://github.com/charlesvestal/fm1-base) and [felucca-bsp](https://github.com/hugelton/felucca-bsp).
+A monophonic synth firmware for the M-VAVE FM-1 by **blisterpop** (Jimmy Lem). It began as a fork of
+[MONSUN](https://github.com/swtdr34mz-afk/MONSUN) by swtdr34mz and has grown its own shape: Jimmy's **Spiral** voice
+(his Max for Live synth from February 2025) in place of the oscillators; four filters to switch between (LADD, MS,
+VARI, DIODE), each with its own CHARACTER page; two envelopes and three modulators that can be sent anywhere, including
+into each other; and a wandering LFO with jitter and smoothing. MONSUN's effects and screens are still at its heart.
+Built on [fm1-base](https://github.com/charlesvestal/fm1-base) and [felucca-bsp](https://github.com/hugelton/felucca-bsp).
 
 Unofficial, and a work in progress: no sequencer, no drum machine, made to be played from the keys or driven over MIDI.
 
