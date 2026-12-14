@@ -101,7 +101,7 @@ static const lv_t LV_RAIN[] = {{0, D_CV, 104}, {0, D_CUT, 90}};
 static const pv_t PV_CYCLONE[] = {
     {P_WAVE, 36}, {P_TUNE2, 70}, {P_CUTOFF, 76}, {P_RESON, 55}, {P_EGLVL, 74}, {P_AA, 40}, {P_AS, 120},
     {P_AR, 80}, {P_X2TYPE, 127}, {P_X2MIX, 70}, {P_X2SPD, 20}, {P_X2FEED, 110}, {P_X3TYPE, 127},
-    {P_X3FEED, 80}, {P_X3MIX, 40}, {M(1, MO_LWAVE), 95}, {M(1, MO_LRATE), 38}};
+    {P_X3FEED, 80}, {P_X3MIX, 40}, {M(1, MO_LWAVE), 76}, {M(1, MO_LRATE), 38}};
 static const lv_t LV_CYCLONE[] = {{1, D_WAVE, 92}, {1, D_CUT, 74}};
 
 /* 12 LOW PRESSURE: Drone; drei langsame Modulatoren auf Filter, Welle und Filter-FM */

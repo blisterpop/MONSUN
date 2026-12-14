@@ -26,3 +26,13 @@ VARI	vari
 LP-BP	low-pass to band-pass
 BP-HP	band-pass to high-pass
 DB	decibels
+WNDR	wander
+JITT	jitter
+SMTH	smooth
+JITT/SMTH	jitter smooth
+M1RT	M 1 rate
+M2RT	M 2 rate
+M3RT	M 3 rate
+M1LV	M 1 level
+M2LV	M 2 level
+M3LV	M 3 level

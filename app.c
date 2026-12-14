@@ -328,14 +328,12 @@ static kdef kdef_of(int k)
     }
     if (m < 0)
         return PAGE_K[ui.page][k];
-    if ((ui.page - PG_M1) & 1) {         /* die Ziele: DEST, LVL, SYNC (SPIRAL: + RATE in STEP mode) */
-        static const uint8_t KD[4] = {K_DEST, K_LVL, K_PARAM, K_NONE};
+    if ((ui.page - PG_M1) & 1) {         /* die Ziele: DEST, LVL, SYNC, and (SPIRALED) JITT/SMTH; in STEP mode: RATE */
+        static const uint8_t KD[4] = {K_DEST, K_LVL, K_PARAM, K_PARAM};
         d.kind = KD[k];
-        d.id = d.kind == K_PARAM ? (uint8_t)(P_MOD(m) + MO_SYNC) : (uint8_t)m;
-        if (k == 3 && mode_of(m) == MODE_STEP) {
-            d.kind = K_PARAM;
+        d.id = k == 2 ? (uint8_t)(P_MOD(m) + MO_SYNC) : k == 3 ? (uint8_t)(P_M1JS + m) : (uint8_t)m;
+        if (k == 3 && mode_of(m) == MODE_STEP)
             d.id = (uint8_t)(P_MOD(m) + MO_RRATE);
-        }
         return d;
     }
     if (k == 0) {
@@ -478,6 +476,17 @@ static void val_text(kdef d, char *t)
         }
         case P_SBLEND: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
         case P_FDRIVE: text_cat(t, "X"); dec1_text(mn_drive(v), t + 1); return;     /* SPIRALED */
+        case P_M1JS:
+        case P_M2JS:
+        case P_M3JS:                     /* SPIRALED: JITT left, SMTH right */
+            if (v == 64) {
+                text_cat(t, "OFF");
+                return;
+            }
+            text_cat(t, v < 64 ? "JITT " : "SMTH ");
+            int_text(v < 64 ? ((64 - v) * 100 + 32) / 64 : ((v - 64) * 100 + 31) / 63, t + txt_len(t));
+            text_cat(t, "%");
+            return;
         case P_FSLOPE: int_text(24 - (v * 12 + 63) / 127, t); text_cat(t, " DB"); return;
         case P_FBASS:
         case P_FBITE: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
@@ -1310,10 +1319,13 @@ static void oled_mod(int m, int dest_page)
     char t[24] = "M";
     t[1] = (char)('1' + m);
     t[2] = 0;
-    if (dest_page) {                     /* die Ziele: Balken nach links und rechts, das gewählte gelb */
-        for (i = 0; i < MN_NDEST; i++) {
+    if (dest_page) {                     /* die Ziele: Balken nach links und rechts, das gewählte gelb
+                                          * (SPIRALED: past HPF the list turns to the MOD panel: M1..M3 RATE, LVL) */
+        int modp = ui.dest[m] >= MN_NDEST_MAIN, i0 = modp ? MN_NDEST_MAIN : 0, i1 = modp ? MN_NDEST : MN_NDEST_MAIN;
+        for (i = i0; i < i1; i++) {
+            int j = modp ? (i - i0) % 3 * 2 + (i - i0) / 3 : i;   /* MOD: RATEs on the left, LVLs on the right */
             int v = edit.lvl[m][i], sel = i == ui.dest[m];
-            int32_t x = 12 + (i % 2) * 112, y = 20 + (i / 2) * 10, w = (v - 64) * 32 / 63;
+            int32_t x = 12 + (j % 2) * 112, y = 20 + (j / 2) * (modp ? 16 : 10), w = (v - 64) * 32 / 63;
             col3 c = sel ? yel : teal;
             cv_text(x, y, &FONT_XS, MN_DEST_NAME[i], sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);
             px_blend(x + 66, y + 5, rgb3(90, 90, 96), 1.0f);
@@ -1324,7 +1336,7 @@ static void oled_mod(int m, int dest_page)
                 bloom((float)(w > 0 ? a0 + w : a0), (float)y + 5.5f, 5.0f, c, sel ? 0.8f : 0.4f);
             }
         }
-        text_cat(t, " DEST");
+        text_cat(t, modp ? " DEST MOD" : " DEST");
         oled_title(t, MN_MODE_NAME[mode]);
         return;
     }

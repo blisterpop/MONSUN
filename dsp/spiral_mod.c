@@ -51,10 +51,24 @@ static void mods_step_restart(mn_engine *e)
         }
 }
 
+/* SPIRALED (phase 3b): written for SPIRALED by blisterpop.
+ * WNDR: a slow random wander. Each LFO cycle walks three quarters of the way from where it is to a new random point
+ * (so it stays inside +-1 and still remembers where it was)
+ * and glides there on a cosine, so it never jumps.
+ * JITT/SMTH: one knob per modulator. Left of the middle adds jitter: a random offset, new about 12x per cycle of the
+ * modulator (8 .. 200 times a second), up to +-0.6 at the far left. Right of the middle smooths the output: a lag
+ * from 1 ms to 2 s at the far right. The middle does neither.
+ * M1..M3 RATE / LVL as destinations: RATE scales a modulator's speed by up to 4 octaves either way (ENV: its times),
+ * LVL scales its output from 0 to 2x. They are read from the previous pass (8 samples earlier), so the modulators can
+ * modulate each other, and themselves. */
+static float wndr_step(float from, float r) { return from + (r - from) * 0.75f; }
+
 static void mods_run(mn_engine *e, int n)
 {
     int m, dd;
     float dt = (float)n / e->sr;
+    for (dd = 0; dd < 6; dd++)           /* SPIRALED: what the modulators did to each other in the last pass */
+        e->mmd[dd] = e->md[D_M1R + dd];
     for (dd = 0; dd < MN_NDEST; dd++)
         e->md[dd] = 0.0f;
     for (m = 0; m < 3; m++) {
@@ -62,18 +76,27 @@ static void mods_run(mn_engine *e, int n)
         const uint8_t *p = e->pt->p + P_MOD(m);
         int mode = mn_list_index(P_MOD(m) + MO_MODE, p[MO_MODE]);
         int sync = mn_list_index(P_MOD(m) + MO_SYNC, p[MO_SYNC]);
-        float out = 0.0f, any = 0.0f;
+        float out = 0.0f, any = 0.0f, js = bipn(e->pt->p[P_M1JS + m]), mhz = 0.0f;
+        float rmul = mn_exp2(mn_clamp(e->mmd[m], -1.0f, 1.0f) * 4.0f);   /* SPIRALED: Mx RATE */
+        float lmul = mn_clamp(1.0f + e->mmd[3 + m], 0.0f, 2.0f);           /* SPIRALED: Mx LVL */
+        if (!d->ws)                      /* SPIRALED: seed WNDR/JITT's generator (a big odd number, one per modulator) */
+            d->ws = 0x9E3779B9u * (uint32_t)(m + 1) | 1u;
         for (dd = 0; dd < MN_NDEST; dd++)
             any += mn_abs(e->lvl[m][dd]);
         switch (mode) {
         case MODE_LFO: {
-            float hz = mod_hz(e, sync, p[MO_LRATE]), fade = bipn(p[MO_LFADE]), g = 1.0f, ph;
+            float hz = mod_hz(e, sync, p[MO_LRATE]) * rmul, fade = bipn(p[MO_LFADE]), g = 1.0f, ph;
             int wv = mn_list_index(P_MOD(m) + MO_LWAVE, p[MO_LWAVE]);
+            mhz = hz;
+            if (wv == LW_WNDR && d->wprev == d->wtgt)   /* SPIRALED: WNDR's first walk starts at once */
+                d->wtgt = wndr_step(d->wprev, rnd_bip(&d->ws));
             d->ph += hz * dt;
             if (d->ph >= 1.0f) {
                 d->ph -= (float)(int)d->ph;
                 d->cycles++;
                 d->chaos = 0.25f + 0.75f * (0.5f + 0.5f * rnd_bip(&d->rs));   /* CHAOS SAW: neue Höhe je Zyklus */
+                d->wprev = d->wtgt;      /* SPIRALED: WNDR walks on */
+                d->wtgt = wndr_step(d->wtgt, rnd_bip(&d->ws));
             }
             ph = d->ph;
             switch (wv) {
@@ -81,6 +104,9 @@ static void mods_run(mn_engine *e, int n)
             case LW_SQR: out = ph < 0.5f ? 1.0f : -1.0f; break;
             case LW_PULSE: out = ph < 0.25f ? 1.0f : -1.0f; break;
             case LW_TRAP: out = mn_clamp(3.0f * (1.0f - 4.0f * mn_abs(ph - 0.5f)), -1.0f, 1.0f); break;
+            case LW_WNDR:                /* SPIRALED: cosine glide from the last point to the next */
+                out = d->wprev + (d->wtgt - d->wprev) * (0.5f - 0.5f * mn_sin(MN_PI * (0.5f - ph)));
+                break;
             default: out = (1.0f - 2.0f * ph) * (d->chaos > 0.0f ? d->chaos : 1.0f); break;   /* fällt bei + */
             }
             /* FADE: + blendet ein, - blendet aus, ganz links: ein einziger Durchlauf */
@@ -95,7 +121,7 @@ static void mods_run(mn_engine *e, int n)
             break;
         }
         case MODE_ENV: {                 /* A, D/R, S: am Gate der Note */
-            float a = mn_env_ms(p[MO_EA], 1) * 0.001f, dr = mn_env_ms(p[MO_EDR], 0) * 0.001f;
+            float a = mn_env_ms(p[MO_EA], 1) * 0.001f / rmul, dr = mn_env_ms(p[MO_EDR], 0) * 0.001f / rmul;
             float s = nrm(p[MO_ES]);
             if (d->stage == 1 && !e->gate && d->out <= 0.0f)
                 d->stage = 0;
@@ -121,7 +147,8 @@ static void mods_run(mn_engine *e, int n)
             break;
         }
         case MODE_RND: {                 /* RATE, LAG, PROB: Sample & Hold mit Gleiten */
-            float hz = mod_hz(e, sync, p[MO_RRATE]), lag = nrm(p[MO_RLAG]) * nrm(p[MO_RLAG]) * 2.0f;
+            float hz = mod_hz(e, sync, p[MO_RRATE]) * rmul, lag = nrm(p[MO_RLAG]) * nrm(p[MO_RLAG]) * 2.0f;
+            mhz = hz;
             d->ph += hz * dt;
             if (d->ph >= 1.0f) {
                 d->ph -= (float)(int)d->ph;
@@ -135,7 +162,8 @@ static void mods_run(mn_engine *e, int n)
         default: {                       /* STEP: die Werte im Takt, kurz geglättet (kein Klicken) */
             int n2 = mn_list_index(P_MOD(m) + MO_SCOUNT, p[MO_SCOUNT]) + 1;
             float t;
-            d->ph += mod_hz(e, sync, p[MO_RRATE]) * dt;   /* SPIRAL: its own RATE (FREE: Hz, BPM: 16 BARS .. 1/128) */
+            mhz = mod_hz(e, sync, p[MO_RRATE]) * rmul;
+            d->ph += mhz * dt;           /* SPIRAL: its own RATE (FREE: Hz, BPM: 16 BARS .. 1/128) */
             if (d->ph >= 1.0f) {
                 int adv = (int)d->ph;
                 d->ph -= (float)adv;
@@ -147,6 +175,22 @@ static void mods_run(mn_engine *e, int n)
             break;
         }
         }
+        /* SPIRALED: JITT (left) / SMTH (right) */
+        if (js < -0.01f) {
+            d->jph += mn_clamp((mhz > 0.0f ? mhz : 1.0f) * 12.0f, 8.0f, 200.0f) * dt;
+            if (d->jph >= 1.0f) {
+                d->jph -= (float)(int)d->jph;
+                d->jit = rnd_bip(&d->ws);
+            }
+            out += d->jit * -js * 0.6f;
+            d->sm = out;
+        } else if (js > 0.01f) {
+            float tau = 0.001f * mn_exp2(js * 11.0f);
+            d->sm += (out - d->sm) * (1.0f - mn_expf(-dt / tau));
+            out = d->sm;
+        } else
+            d->sm = out;
+        out *= lmul;
         d->held = out;
         if (any > 0.0f)
             for (dd = 0; dd < MN_NDEST; dd++)

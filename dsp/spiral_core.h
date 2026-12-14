@@ -42,6 +42,8 @@ enum {
     P_SBLEND = P_M3 + MO_N, P_SJUICE, P_SSPIN, P_SWARP,
     /* SPIRALED (phase 3): the filter switcher and its character knobs */
     P_FTYPE, P_FDRIVE, P_FSLOPE, P_FBASS, P_FBITE, P_FMORPH,
+    /* SPIRALED (phase 3b): each modulator's JITT/SMTH knob (64 = neither; left jitter, right smooth) */
+    P_M1JS, P_M2JS, P_M3JS,
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -61,7 +63,7 @@ extern const mn_param_info MN_PARAMS[MN_NP];
 /* Listen */
 enum { MODE_LFO, MODE_ENV, MODE_RND, MODE_STEP, MN_NMODES };
 enum { SYNC_FREE, SYNC_KEY, SYNC_BPM, SYNC_BPMKEY };
-enum { LW_TRI, LW_SQR, LW_PULSE, LW_TRAP, LW_CHAOS };
+enum { LW_TRI, LW_SQR, LW_PULSE, LW_TRAP, LW_CHAOS, LW_WNDR, MN_NLW };   /* SPIRALED: + WNDR */
 enum { X1_HARD, X1_FOLD, X1_SCURVE, X1_TRI, X1_SHRED, X1_CRUSH, MN_NX1 };
 enum { X2_CHORUS, X2_ENSEMBLE, X2_FLANGER, MN_NX2 };
 enum { X3_DELAY, X3_PING, X3_LARGE, X3_SOFT, MN_NX3 };
@@ -71,7 +73,10 @@ extern const char *const MN_X1_NAME[MN_NX1], *const MN_X2_NAME[MN_NX2], *const M
 extern const char *const MN_FT_NAME[MN_NFT];
 
 /* die Ziele der Modulatoren (wie am Typhon; die drei letzten sind dort frei wählbar) */
-enum { D_CV, D_CV1, D_CV2, D_WAVE, D_CUT, D_VCA, D_FX1, D_FFM, D_FX2, D_FX3, D_RES, D_EGL, D_HPF, MN_NDEST };
+enum { D_CV, D_CV1, D_CV2, D_WAVE, D_CUT, D_VCA, D_FX1, D_FFM, D_FX2, D_FX3, D_RES, D_EGL, D_HPF,
+       D_M1R, D_M2R, D_M3R, D_M1L, D_M2L, D_M3L,   /* SPIRALED: the modulators' RATE and LVL, so they modulate each other */
+       MN_NDEST };
+#define MN_NDEST_MAIN D_M1R                /* the first 13: the sound; the last 6: the MOD panel */
 extern const char *const MN_DEST_NAME[MN_NDEST];
 extern const char *const MN_DEST_LONG[MN_NDEST];
 
@@ -113,6 +118,9 @@ typedef struct {
     int step, step_n;                    /* STEP: der Step, und wie oft schon gezählt */
     float step_to;
     uint32_t rs;
+    float wprev, wtgt;                   /* SPIRALED: WNDR, from where to where this cycle */
+    uint32_t ws;                         /* SPIRALED: WNDR's and JITT's own random numbers (MONSUN's rs stays as it was) */
+    float jph, jit, sm;                  /* SPIRALED: JITT (its clock, its value), SMTH (the smoothed output) */
 } mn_mod;
 
 /* FX-Speicher: den gibt der Host (FM-1: der RAM-Pool) */
@@ -175,6 +183,7 @@ typedef struct {
     int eco;
     /* Modulatoren */
     mn_mod mod[3];
+    float mmd[6];                        /* SPIRALED: M1..M3 RATE/LVL from the last pass (modulators reading each other) */
     float md[MN_NDEST];                  /* die Summe zu jedem Ziel, jetzt */
     /* umgerechnet */
     float u_wave, u_tune2, u_cut, u_res, u_egl, u_track, u_ffm, u_vco, u_vca, u_velcut, u_velvca;
