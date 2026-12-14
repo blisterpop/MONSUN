@@ -154,7 +154,7 @@ typedef struct {
 } mn_fx;
 
 /* Ereignisse von der Bedienung an den Audio-Teil (Ring, ein Schreiber / ein Leser) */
-enum { MEV_ON, MEV_OFF, MEV_ALLOFF, MEV_CLOCK, MEV_BEND };
+enum { MEV_ON, MEV_OFF, MEV_ALLOFF, MEV_CLOCK, MEV_BEND, MEV_HOLD };   /* SPIRALED: + HOLD */
 typedef struct { uint8_t type, a, b; } mn_ev;
 #define MN_NEV 64
 
@@ -168,6 +168,8 @@ typedef struct {
     /* Noten: der Stapel gehaltener Tasten (die letzte zählt) */
     uint8_t held[12];
     int nheld;
+    uint8_t down[12];                    /* SPIRALED: HOLD (latch): the keys really down; held[] keeps the latched ones */
+    int ndown, hold;
     int note;                            /* die klingende Note, -1 keine */
     float vel, pitch, pitch_to, glide_coef, bend, bend_range;
     int gate;
@@ -220,6 +222,7 @@ void mn_note_on(mn_engine *e, int note, int vel);
 void mn_note_off(mn_engine *e, int note);
 void mn_all_off(mn_engine *e);
 void mn_midi_clock(mn_engine *e);
+void mn_hold(mn_engine *e, int on);      /* SPIRALED: latch: released notes keep sounding until a new note or HOLD off */
 void mn_bend(mn_engine *e, int v14);     /* 0..16383, 8192 Mitte */
 
 float mn_bpm(const mn_engine *e);

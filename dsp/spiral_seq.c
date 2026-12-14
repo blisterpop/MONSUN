@@ -39,6 +39,7 @@ void mn_note_on(mn_engine *e, int note, int vel) { ev_push(e, MEV_ON, note & 127
 void mn_note_off(mn_engine *e, int note) { ev_push(e, MEV_OFF, note & 127, 0); }
 void mn_all_off(mn_engine *e) { ev_push(e, MEV_ALLOFF, 0, 0); }
 void mn_midi_clock(mn_engine *e) { ev_push(e, MEV_CLOCK, 0, 0); }
+void mn_hold(mn_engine *e, int on) { ev_push(e, MEV_HOLD, on ? 1 : 0, 0); }
 void mn_bend(mn_engine *e, int v14) { ev_push(e, MEV_BEND, v14 & 127, (v14 >> 7) & 127); }
 
 /* ---- Takt ---- */
@@ -70,8 +71,32 @@ static void stack_push(mn_engine *e, int note)
     e->held[e->nheld++] = (uint8_t)note;
 }
 
+/* SPIRALED: HOLD (latch). down[] = the keys really down. With HOLD on, letting go changes nothing (the note keeps
+ * sounding); the first key after all were let go starts afresh (the latched notes are dropped). */
+static void down_set(mn_engine *e, int note, int on)
+{
+    int i, j = 0;
+    for (i = 0; i < e->ndown; i++)
+        if (e->down[i] != note)
+            e->down[j++] = e->down[i];
+    e->ndown = j;
+    if (on && e->ndown < 12)
+        e->down[e->ndown++] = (uint8_t)note;
+}
+static int is_down(const mn_engine *e, int note)
+{
+    int i;
+    for (i = 0; i < e->ndown; i++)
+        if (e->down[i] == note)
+            return 1;
+    return 0;
+}
+
 static void key_on(mn_engine *e, int note, int vel)
 {
+    if (e->hold && e->ndown == 0)
+        e->nheld = 0;                    /* SPIRALED: HOLD: a new phrase, the latched notes go */
+    down_set(e, note, 1);
     stack_push(e, note);
     voice_on(e, note, (float)vel * (1.0f / 127.0f), 0);
     mods_step_restart(e);                /* die Step-Modulatoren beginnen mit jeder Note von vorn */
@@ -79,7 +104,11 @@ static void key_on(mn_engine *e, int note, int vel)
 
 static void key_off(mn_engine *e, int note)
 {
-    int was = e->nheld;
+    int was;
+    down_set(e, note, 0);
+    if (e->hold)
+        return;                          /* SPIRALED: HOLD: it keeps sounding */
+    was = e->nheld;
     stack_remove(e, note);
     if (was == e->nheld)
         return;                          /* war keine gespielte */
@@ -90,6 +119,24 @@ static void key_off(mn_engine *e, int note)
         return;
     }
     voice_off(e);
+}
+
+/* SPIRALED: HOLD off: the latched notes that aren't really down are let go */
+static void hold_set(mn_engine *e, int on)
+{
+    int i, j = 0, top;
+    e->hold = on;
+    if (on || e->nheld == 0)
+        return;
+    top = e->held[e->nheld - 1];
+    for (i = 0; i < e->nheld; i++)
+        if (is_down(e, e->held[i]))
+            e->held[j++] = e->held[i];
+    e->nheld = j;
+    if (j == 0)
+        voice_off(e);
+    else if (e->held[j - 1] != top)
+        voice_on(e, e->held[j - 1], e->vel, 0);
 }
 
 /* 24 Pulse pro Viertel: das Tempo gemessen */
@@ -116,9 +163,11 @@ static void events(mn_engine *e)
         case MEV_OFF: key_off(e, v->a); break;
         case MEV_ALLOFF:
             e->nheld = 0;
+            e->ndown = 0;
             voice_off(e);
             break;
         case MEV_CLOCK: clock_tick(e); break;
+        case MEV_HOLD: hold_set(e, v->a); break;
         case MEV_BEND: e->bend = (float)(((int)v->b << 7 | v->a) - 8192) / 8192.0f * e->bend_range; break;
         default: break;
         }

@@ -1,0 +1,61 @@
+# SPIRALED: ARP = HOLD (latch). C4 = key 7, D4 = key 9, E4 = key 11
+wait 2600
+tap ARP
+wait 30
+shot hold_on.png
+key 7 down 100
+wait 200
+key 7 up
+wait 400
+expect note 60
+expect gate 1
+# a new phrase: the latched C4 goes, D4 sounds and stays
+key 9 down 100
+wait 200
+key 9 up
+wait 300
+expect note 62
+expect gate 1
+# legato inside a phrase: D4 down, E4 down, both up: E4 stays
+key 9 down 100
+wait 100
+key 11 down 100
+wait 100
+key 11 up
+wait 50
+key 9 up
+wait 300
+expect note 64
+expect gate 1
+# HOLD off: the note goes
+tap ARP
+wait 400
+expect gate 0
+# HOLD off while a key is really down: that one keeps sounding until let go
+tap ARP
+wait 30
+key 7 down 100
+wait 100
+key 7 up
+wait 100
+key 9 down 100
+wait 100
+tap ARP
+wait 200
+expect note 62
+expect gate 1
+key 9 up
+wait 300
+expect gate 0
+# MIDI notes latch too
+tap ARP
+wait 30
+midi 90 3C 64
+wait 100
+midi 80 3C 00
+wait 300
+expect note 60
+expect gate 1
+tap ARP
+wait 300
+expect gate 0

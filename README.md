@@ -128,7 +128,8 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | OCT- / OCT+ | The keys' octave |
 | ALGORITHM | The filter: LADD, MS, VARI, DIODE, on every page |
 | SEQ | The filter's CHARACTER page, and back |
-| PLAY, ARP | Free (MONSUN's STORM, sequencer, GROOVE and HOLD are gone) |
+| ARP | **HOLD** (latch): lit while on. Let go of the keys and the note keeps sounding; the next key you play starts afresh. Turning HOLD off lets the note go. Works for MIDI notes too. Not saved with the patch. |
+| PLAY | Free (MONSUN's STORM, sequencer and GROOVE are gone) |
 
 The sound you are working on saves itself once no note is sounding; the slots only with SAVE. The 16 factory presets
 are still MONSUN's (MONSUN, DARKSUB, ACIDRN, ...), played through Spiral; SPIRALED's own come later.
