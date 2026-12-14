@@ -48,8 +48,10 @@ and lopsided. The defaults leave the LADD exactly as it was.
 
 ## Envelopes and the rest
 
-Two ADSRs, for the filter and the amp; **FILTER TIME** and **AMP TIME**
-scale a whole envelope, up to 10 times slower or 6 times faster. Glide (always, or AUTO: only legato), legato, VCF FFM,
+Two ADSRs: **EG1 (FILT)** moves the cutoff (by EG LEVEL) and **EG2 (AMP)** opens and closes the volume; **EG1 TIME**
+and **EG2 TIME** (PANEL 2) scale a whole envelope, up to 10 times slower or 6 times faster. Each also has its own
+**DEST** page (ENV steps through EG1, EG1 DEST, EG2, EG2 DEST) with a level to each of the 19 destinations, like the
+modulators: EG1 can push BLEND as it sweeps the filter, EG2 can speed up M1 with every note. Glide (always, or AUTO: only legato), legato, VCF FFM,
 velocity to cutoff and level.
 
 If the FM-1 runs short of time (the load over 88 % for a second), it drops the filter's oversampling by itself and
@@ -98,10 +100,11 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | Button | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
 | HOME | **PANEL** | BLEND | JUICE | SPIN | WARP |
-| HOME again | **PANEL 2** | FILTER TIME | AMP TIME | VCO LVL | FILTER |
+| HOME again | **PANEL 2** | EG1 TIME | EG2 TIME | VCO LVL | FILTER |
 | SEQ | **CHARACTER** (SEQ again: back) | DRIVE | (by filter) | (by filter) | (by filter) |
 | SEL | **FILTER** | CUTOFF | RESON | EG LEVEL | HP CUT |
-| ENV | **FILTER EG** (ENV again: **AMP EG**) | ATTACK | DECAY | SUSTAIN | RELEASE |
+| ENV | **EG1 (FILT)**, **EG2 (AMP)** | ATTACK | DECAY | SUSTAIN | RELEASE |
+| ENV (after each EG) | **EG1 (FILT) DEST**, **EG2 (AMP) DEST** | DEST | LVL | | |
 | LFO | **M1**, **M1 DEST**, **M2**, **M2 DEST**, **M3**, **M3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / JITT/SMTH (STEP: RATE) |
 | EDIT | **SET** | GLIDE | VCO LVL | VCF TRACK | VCF FFM |
 | EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | HP RES |
@@ -134,8 +137,8 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 |---|---|---|---|---|
 | PANEL | 20 | 21 | 22 | 23 |
 | FILTER | 24 | 25 | 26 | 27 |
-| FILTER EG | 28 | 29 | 30 | 31 |
-| AMP EG | 32 | 33 | 34 | 35 |
+| EG1 (FILT) | 28 | 29 | 30 | 31 |
+| EG2 (AMP) | 32 | 33 | 34 | 35 |
 | M1 | 36 | 37 | 38 | 39 |
 | M2 | 40 | 41 | 42 | 43 |
 | M3 | 44 | 45 | 46 | 47 |
@@ -150,7 +153,7 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 
 CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS; MS HP CUT, HP RES, BITE; VARI MORPH; DIODE BASS.
 
-**PROGRAM CHANGE** 0..15 picks the slot. The pages that only pick (M DEST, GLOBAL, SETTINGS) are left out, so SYNC,
+**PROGRAM CHANGE** 0..15 picks the slot. The pages that only pick (M DEST, EG DEST, GLOBAL, SETTINGS) are left out, so SYNC,
 JITT/SMTH and the STEP RATE have no CC.
 
 ## The sound core
@@ -162,8 +165,8 @@ JITT/SMTH and the STEP RATE have no CC.
     cc -O2 -Idsp dsp/spiral_core.c tools/mod_render.c -lm -o mod_render && ./mod_render .
 
 `render_demo` plays every preset; `spiral_render` plays the `Spiral-A` clip for comparison with the Max device, and
-through each filter (`filter_*.wav`); `mod_render` plays WNDR, JITT, SMTH and modulators modulating each other
-(`mod_*.wav`, and `mods.csv` with their shapes);
+through each filter (`filter_*.wav`); `mod_render` plays WNDR, JITT, SMTH, modulators modulating each other and
+EG1/EG2 as sources (`mod_*.wav`, and `mods.csv` with their shapes);
 `tools/knobcheck.c` turns every parameter from one end to the other and measures what changes.
 
 ## Building

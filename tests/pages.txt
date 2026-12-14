@@ -6,8 +6,13 @@ expect slot 13
 tap HOME
 shot p_main.png
 tap ENV
+shot p_fenv.png
+tap ENV
+shot p_e1dest.png
 tap ENV
 shot p_aenv.png
+tap ENV
+shot p_e2dest.png
 tap LFO
 wait 30
 shot p_m1step.png

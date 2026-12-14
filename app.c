@@ -51,7 +51,7 @@ static int patch_ok(const mn_patch *p)
     for (i = 0; i < MN_NP; i++)
         if (p->p[i] > 127u)
             return 0;
-    for (m = 0; m < 3; m++)
+    for (m = 0; m < MN_NSRC; m++)
         for (i = 0; i < MN_NDEST; i++)
             if (p->lvl[m][i] > 127u)
                 return 0;
@@ -132,12 +132,12 @@ static void e_alloff(void)
 }
 /* ------------------------------------------------------------------ Seiten --- */
 enum { PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M1D, PG_M2, PG_M2D, PG_M3, PG_M3D, PG_SET1, PG_SET2,
-       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, PG_FCHAR, NPAGES };
-/* PG_MAIN2: SPIRAL's PANEL 2; PG_FCHAR: SPIRALED's FILTER CHARACTER page (SEQ) */
-static const char *const PAGE_NAME[NPAGES] = {"PANEL", "FILTER", "FILTER EG", "AMP EG", "M1", "M1 DEST", "M2",
+       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, PG_FCHAR, PG_E1D, PG_E2D, NPAGES };
+/* PG_MAIN2: SPIRAL's PANEL 2; PG_FCHAR: SPIRALED's FILTER CHARACTER page (SEQ); PG_E1D/PG_E2D: SPIRALED's EG1/EG2 DEST */
+static const char *const PAGE_NAME[NPAGES] = {"PANEL", "FILTER", "EG1 (FILT)", "EG2 (AMP)", "M1", "M1 DEST", "M2",
                                               "M2 DEST", "M3", "M3 DEST", "SET", "SET 2", "FX1 DIST", "FX2 ENHANCE",
                                               "FX3 REFLECT", "FX MORE", "GLOBAL", "SETTINGS",
-                                              "PANEL 2", "CHARACTER"};
+                                              "PANEL 2", "CHARACTER", "EG1 (FILT) DEST", "EG2 (AMP) DEST"};
 
 enum { K_NONE, K_PARAM, K_LVL, K_DEST, K_MSEL, K_MVAL, K_TEMPO, K_BEND, K_MCH,
        K_TOUCH };
@@ -159,6 +159,8 @@ static const kdef PAGE_K[NPAGES][4] = {
     {{K_BEND, 0}, {K_MCH, 0}, {K_TOUCH, 0}, {K_NONE, 0}},
     {{K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}, {K_PARAM, P_VCOLVL}, {K_PARAM, P_FTYPE}},   /* SPIRAL: PANEL 2 (+ FILTER) */
     {{0}},                               /* SPIRALED: FILTER CHARACTER, by the filter type (kdef_of) */
+    {{K_DEST, MN_SRC_EG1}, {K_LVL, MN_SRC_EG1}, {K_NONE, 0}, {K_NONE, 0}},           /* SPIRALED: EG1 (FILT) DEST */
+    {{K_DEST, MN_SRC_EG1 + 1}, {K_LVL, MN_SRC_EG1 + 1}, {K_NONE, 0}, {K_NONE, 0}},   /* SPIRALED: EG2 (AMP) DEST */
 };
 
 enum { R_HEAD = 1, R_MID = 2, R_OLED = 4, R_ALL = 7 };   /* was neu gezeichnet wird */
@@ -175,7 +177,7 @@ static struct {
     uint32_t intro_at, frame;
     int32_t peak_drawn;
     int bat_drawn;
-    uint8_t dest[3], msel[3];            /* je Modulator: das Ziel und der Step, die gerade bearbeitet werden */
+    uint8_t dest[MN_NSRC], msel[3];      /* je Modulator: das Ziel und der Step, die gerade bearbeitet werden (+ EG1, EG2) */
     uint8_t saving, save_slot;           /* SAVE: der Platz wird gewählt */
     uint32_t save_until;
     uint32_t rec_t;                      /* REC gehalten seit */
@@ -814,7 +816,9 @@ static void button(uint32_t i)
     switch (i) {
     case B_HOME: page_set(ui.page == PG_MAIN ? PG_MAIN2 : PG_MAIN); break;   /* PANEL, PANEL 2 (SPIRAL) */
     case B_SEL: page_set(PG_FILTER); break;
-    case B_ENV: page_set(ui.page == PG_FENV ? PG_AENV : PG_FENV); break;
+    case B_ENV:                          /* SPIRALED: EG1 (FILT), its DEST, EG2 (AMP), its DEST */
+        page_set(ui.page == PG_FENV ? PG_E1D : ui.page == PG_E1D ? PG_AENV : ui.page == PG_AENV ? PG_E2D : PG_FENV);
+        break;
     case B_LFO: page_set(ui.page >= PG_M1 && ui.page < PG_M3D ? ui.page + 1 : PG_M1); break;
     case B_EDIT: page_set(ui.page == PG_SET1 ? PG_SET2 : PG_SET1); break;
     case B_FX: page_set(ui.page >= PG_FX1 && ui.page < PG_FXP ? ui.page + 1 : PG_FX1); break;
@@ -917,7 +921,8 @@ void app_input_only(void) { input(); }
 static void lights(void)
 {
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_SEL, B_ENV, B_ENV, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO,
-                                             B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_HOME, B_SEQ};
+                                             B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_HOME, B_SEQ, B_ENV,
+                                             B_ENV};
     uint32_t btn = 1u << PAGE_BTN[ui.page], dimb, lit = 0, k;
     if (ui.saving && (plat_ms() / 250u) & 1u)
         btn |= 1u << B_SAVE;
@@ -1095,8 +1100,8 @@ static void draw_knob(int k, int32_t cx, int32_t y, uint32_t now)
 /* ---- die Seitengruppen: kleine Leuchtpunkte, wo man in der Gruppe ist ---- */
 static void group_of(int pg, int *i, int *n)
 {
-    static const uint8_t G0[NPAGES] = {0, 0, 0, 1, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 1, 0};
-    static const uint8_t GN[NPAGES] = {2, 1, 2, 2, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2, 1};
+    static const uint8_t G0[NPAGES] = {0, 0, 0, 2, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 1, 0, 1, 3};
+    static const uint8_t GN[NPAGES] = {2, 1, 4, 4, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2, 1, 4, 4};
     *i = G0[pg];
     *n = GN[pg];
 }
@@ -1309,7 +1314,33 @@ static void oled_env(int filt)
         bloom(x, Y0 + H - lv * H, 9.0f, yel, 0.9f);
         aa_disc(x, Y0 + H - lv * H, 2.2f, rgb3(255, 255, 230), 1.0f);
     }
-    oled_title(filt ? "FILTER ADSR" : "AMP ADSR", 0);
+    oled_title(filt ? "EG1 (FILT) ADSR" : "EG2 (AMP) ADSR", 0);
+}
+
+/* die Ziele: Balken nach links und rechts, das gewählte gelb (SPIRALED: past HPF the list turns to the MOD panel:
+ * M1..M3 RATE, LVL; and it serves EG1/EG2 as sources too) */
+static void oled_dest(int m, const char *who, const char *right)
+{
+    col3 teal = c3(C_TEAL), yel = c3(C_YEL);
+    char t[28] = "";
+    int i, modp = ui.dest[m] >= MN_NDEST_MAIN, i0 = modp ? MN_NDEST_MAIN : 0, i1 = modp ? MN_NDEST : MN_NDEST_MAIN;
+    for (i = i0; i < i1; i++) {
+        int j = modp ? (i - i0) % 3 * 2 + (i - i0) / 3 : i;   /* MOD: RATEs on the left, LVLs on the right */
+        int v = edit.lvl[m][i], sel = i == ui.dest[m];
+        int32_t x = 12 + (j % 2) * 112, y = 20 + (j / 2) * (modp ? 16 : 10), w = (v - 64) * 32 / 63;
+        col3 c = sel ? yel : teal;
+        cv_text(x, y, &FONT_XS, MN_DEST_NAME[i], sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);
+        px_blend(x + 66, y + 5, rgb3(90, 90, 96), 1.0f);
+        aa_line((float)(x + 34), (float)y + 5.5f, (float)(x + 98), (float)y + 5.5f, rgb3(50, 54, 58), 1.0f);
+        if (w) {
+            int32_t a0 = w > 0 ? x + 66 : x + 66 + w;
+            rrect(a0, y + 3, w > 0 ? w : -w, 5, 2.5f, c, mix3(c, rgb3(0, 0, 0), 0.3f), 1.0f);
+            bloom((float)(w > 0 ? a0 + w : a0), (float)y + 5.5f, 5.0f, c, sel ? 0.8f : 0.4f);
+        }
+    }
+    text_cat(t, who);
+    text_cat(t, modp ? " DEST MOD" : " DEST");
+    oled_title(t, right);
 }
 
 static void oled_mod(int m, int dest_page)
@@ -1319,25 +1350,8 @@ static void oled_mod(int m, int dest_page)
     char t[24] = "M";
     t[1] = (char)('1' + m);
     t[2] = 0;
-    if (dest_page) {                     /* die Ziele: Balken nach links und rechts, das gewählte gelb
-                                          * (SPIRALED: past HPF the list turns to the MOD panel: M1..M3 RATE, LVL) */
-        int modp = ui.dest[m] >= MN_NDEST_MAIN, i0 = modp ? MN_NDEST_MAIN : 0, i1 = modp ? MN_NDEST : MN_NDEST_MAIN;
-        for (i = i0; i < i1; i++) {
-            int j = modp ? (i - i0) % 3 * 2 + (i - i0) / 3 : i;   /* MOD: RATEs on the left, LVLs on the right */
-            int v = edit.lvl[m][i], sel = i == ui.dest[m];
-            int32_t x = 12 + (j % 2) * 112, y = 20 + (j / 2) * (modp ? 16 : 10), w = (v - 64) * 32 / 63;
-            col3 c = sel ? yel : teal;
-            cv_text(x, y, &FONT_XS, MN_DEST_NAME[i], sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);
-            px_blend(x + 66, y + 5, rgb3(90, 90, 96), 1.0f);
-            aa_line((float)(x + 34), (float)y + 5.5f, (float)(x + 98), (float)y + 5.5f, rgb3(50, 54, 58), 1.0f);
-            if (w) {
-                int32_t a0 = w > 0 ? x + 66 : x + 66 + w;
-                rrect(a0, y + 3, w > 0 ? w : -w, 5, 2.5f, c, mix3(c, rgb3(0, 0, 0), 0.3f), 1.0f);
-                bloom((float)(w > 0 ? a0 + w : a0), (float)y + 5.5f, 5.0f, c, sel ? 0.8f : 0.4f);
-            }
-        }
-        text_cat(t, modp ? " DEST MOD" : " DEST");
-        oled_title(t, MN_MODE_NAME[mode]);
+    if (dest_page) {
+        oled_dest(m, t, MN_MODE_NAME[mode]);
         return;
     }
     if (mode == MODE_STEP) {             /* die Step-Werte als Säulen; die laufende leuchtet */
@@ -1477,6 +1491,8 @@ static void draw_oled(void)
         case PG_FILTER:
         case PG_FCHAR: oled_filter(); break;
         case PG_FENV: oled_env(1); break;
+        case PG_E1D: oled_dest(MN_SRC_EG1, "EG1 (FILT)", 0); break;   /* SPIRALED */
+        case PG_E2D: oled_dest(MN_SRC_EG1 + 1, "EG2 (AMP)", 0); break;
         case PG_AENV:
         case PG_SET1:
         case PG_SET2: oled_env(0); break;
@@ -1894,6 +1910,8 @@ int app_expect(const char *what, int *got)
         *got = set_dirty;
     else if (!strcmp(what, "dest"))
         *got = ui.dest[0];
+    else if (!strncmp(what, "dest", 4) && what[4] >= '1' && what[4] <= '0' + MN_NSRC)   /* SPIRALED: destN, source N */
+        *got = ui.dest[what[4] - '1'];
     else if (!strncmp(what, "lvl", 3))   /* lvlMD: Modulator M, Ziel D */
         *got = edit.lvl[what[3] - '1'][atoi(what + 4)];
     else if (what[0] == 'p' && what[1] >= '0' && what[1] <= '9')   /* pN: Parameter N */
