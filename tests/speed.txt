@@ -5,7 +5,7 @@ turn K1 6
 wait 30
 expect p77 105
 tap SEL
-turn K2 4
+turn K3 4
 wait 30
 expect p1 74
 tap ENV

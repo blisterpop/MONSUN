@@ -22,13 +22,13 @@ wait 1000
 turn K4 60
 wait 30
 expect p85 127
-# HP CUT / HP RES now on FILTER 2 (SEL twice; page 22): K3 HP CUT, K2 HP RES; K1 the switcher
+# HP CUT / HP RES now on FILTER 2 (SEL twice; page 22): K1 HP CUT, K2 HP RES (the switcher: FILTER K1)
 tap SEL
 wait 30
 tap SEL
 wait 30
 expect page 22
-turn K3 15
+turn K1 15
 turn K2 127
 wait 30
 expect p22 45

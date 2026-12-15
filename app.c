@@ -146,7 +146,7 @@ typedef struct { uint8_t kind, id; } kdef;
 
 static const kdef PAGE_K[NPAGES][4] = {
     {{K_PARAM, P_SBLEND}, {K_PARAM, P_SJUICE}, {K_PARAM, P_SSPIN}, {K_PARAM, P_SWARP}},   /* SPIRAL */
-    {{K_PARAM, P_CUTOFF}, {K_PARAM, P_RESON}, {K_PARAM, P_EGLVL}, {K_NONE, 0}},   /* SPIRALED: HP CUT on FILTER 2 */
+    {{K_PARAM, P_FTYPE}, {K_PARAM, P_CUTOFF}, {K_PARAM, P_RESON}, {K_PARAM, P_EGLVL}},   /* SPIRALED: the switcher first; HP on FILTER 2 */
     {{K_PARAM, P_FA}, {K_PARAM, P_FD}, {K_PARAM, P_FS}, {K_PARAM, P_FR}},
     {{K_PARAM, P_AA}, {K_PARAM, P_AD}, {K_PARAM, P_AS}, {K_PARAM, P_AR}},
     {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}},          /* die Modulatoren: nach ihrem Modus (kdef_of) */
@@ -162,7 +162,7 @@ static const kdef PAGE_K[NPAGES][4] = {
     {{0}},                               /* SPIRALED: FILTER CHARACTER, by the filter type (kdef_of) */
     {{K_DEST, MN_SRC_EG1}, {K_LVL, MN_SRC_EG1}, {K_PARAM, P_E1LOOP}, {K_PARAM, P_E1VEL}},           /* SPIRALED: EG1 (FILT) DEST */
     {{K_DEST, MN_SRC_EG1 + 1}, {K_LVL, MN_SRC_EG1 + 1}, {K_PARAM, P_E2LOOP}, {K_PARAM, P_E2VEL}},   /* SPIRALED: EG2 (AMP) DEST */
-    {{K_PARAM, P_FTYPE}, {K_PARAM, P_HPRES}, {K_PARAM, P_HPCUT}, {K_NONE, 0}},   /* SPIRALED: FILTER 2 (SEL again) */
+    {{K_PARAM, P_HPCUT}, {K_PARAM, P_HPRES}, {K_NONE, 0}, {K_NONE, 0}},   /* SPIRALED: FILTER 2 (SEL again) */
 };
 
 enum { R_HEAD = 1, R_MID = 2, R_OLED = 4, R_ALL = 7 };   /* was neu gezeichnet wird */
@@ -729,13 +729,15 @@ static void cc_in(uint32_t n, uint32_t v)
     ui.page = CC_PAGES[i / 4];
     d = kdef_of(k);
     ui.page = was;
-    if (d.kind == K_NONE) {              /* SPIRALED: moved to FILTER 2, same CC as before */
-        if (n == 27u)
-            d.kind = K_PARAM, d.id = P_HPCUT;
-        else if (n == 55u)
-            d.kind = K_PARAM, d.id = P_HPRES;
-        else if (n == 113u)
-            d.kind = K_PARAM, d.id = P_FTYPE;
+    {   /* SPIRALED: the filter controls moved (FILTER: switcher first; HP on FILTER 2); their CCs stay as before */
+        static const uint8_t OLD_CC[6] = {24, 25, 26, 27, 55, 113};
+        static const uint8_t OLD_P[6] = {P_CUTOFF, P_RESON, P_EGLVL, P_HPCUT, P_HPRES, P_FTYPE};
+        int j;
+        for (j = 0; j < 6; j++)
+            if (n == OLD_CC[j]) {
+                d.kind = K_PARAM;
+                d.id = OLD_P[j];
+            }
     }
     switch (d.kind) {
     case K_PARAM: {
