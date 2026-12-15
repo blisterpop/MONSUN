@@ -68,3 +68,39 @@ shot ctl_freeze.png
 release PLAY
 wait 30
 expect freeze 0
+# FILTER 2 (SEL again, page 22): K1 switcher (p81), K2 HP RES (p23), K3 HP CUT (p22); old CCs kept: 27 HP CUT, 55 HP RES, 113 switcher
+tap SEL
+wait 30
+expect page 1
+shot ctl_filter.png
+tap SEL
+wait 30
+expect page 22
+turn K1 3
+wait 60
+shot ctl_filter2.png
+midi B0 1B 40
+midi B0 37 50
+midi B0 71 00
+wait 60
+expect p22 64
+expect p23 80
+expect p81 0
+tap SEL
+wait 30
+expect page 1
+tap EDIT
+wait 30
+tap EDIT
+wait 30
+shot ctl_set2.png
+tap HOME
+wait 30
+tap HOME
+wait 30
+shot ctl_panel2.png
+turn ALGO 1
+wait 60
+tap SEQ
+wait 30
+shot ctl_ms_char.png

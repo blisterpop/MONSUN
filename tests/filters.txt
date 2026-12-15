@@ -19,13 +19,24 @@ wait 60
 expect p81 42
 shot f_big_ms20.png
 wait 1000
-turn K2 15
-turn K3 127
 turn K4 60
+wait 30
+expect p85 127
+# HP CUT / HP RES now on FILTER 2 (SEL twice; page 22): K3 HP CUT, K2 HP RES; K1 the switcher
+tap SEL
+wait 30
+tap SEL
+wait 30
+expect page 22
+turn K3 15
+turn K2 127
 wait 30
 expect p22 45
 expect p23 127
-expect p85 127
+shot f_filter2.png
+tap SEQ
+wait 30
+expect page 19
 key 7 down 100
 wait 400
 shot f_ms20.png
