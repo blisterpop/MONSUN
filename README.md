@@ -32,7 +32,7 @@ clipped Spiral drives the filter.
 
 ## The filters
 
-**ALGORITHM** picks the filter, on any page (its name shows big); so does FILTER on PANEL 2 (CC 113). **SEQ** opens
+**ALGORITHM** picks the filter, on any page (its name shows big); so does FILTER, K1 on the FILTER page (CC 113). **SEQ** opens
 the **CHARACTER** page, whose knobs follow the filter; SEQ again goes back. All four run at twice the sample rate and
 track the keys; CUTOFF, RESON, the filter EG and the modulators work the same on each. The three new ones were written
 for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay feedback); no code was copied.
@@ -40,13 +40,14 @@ for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay f
 | Filter | What it is | CHARACTER: K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
 | **LADD** | MONSUN's 24 dB ladder low-pass (after Antti Huovilainen): four saturating stages; self-oscillates | DRIVE | SLOPE (24 .. 12 dB) | BASS | COLOR |
-| **MS** | MS-20 style: a 12 dB low-pass whose resonance runs through a clipping feedback path, so it screams near the top; it takes HP CUT / HP RES as its own resonant high-pass in front (which screams too) | DRIVE | HP CUT | HP RES | BITE |
-| **VARI** | A clean 12 dB state-variable filter; never self-oscillates | DRIVE | MORPH (LP, BP, HP) | | COLOR |
-| **DIODE** | A diode ladder, TB-303 style: four stages that load each other, a soft slope and a rounder resonance | DRIVE | BASS | | COLOR |
+| **MS** | MS-20 style: a 12 dB low-pass whose resonance runs through a clipping feedback path, so it screams near the top; it takes HP CUT / HP RES as its own resonant high-pass in front (which screams too; set them on FILTER 2) | DRIVE | | | BITE |
+| **VARI** | A clean 12 dB state-variable filter; never self-oscillates | DRIVE | MORPH (LP, BP, HP) | BASS | COLOR |
+| **DIODE** | A diode ladder, TB-303 style: four stages that load each other, a soft slope and a rounder resonance | DRIVE | BASS | ASYM | COLOR |
 
 **DRIVE** pushes the filter's input (x0.2 .. x5.6, x1 in the middle); below x1 it is cleaner, above rougher, at about
 the same level. **BASS** gives back the low end that resonance takes away. **BITE** makes the MS's clipping harder
-and lopsided. **COLOR** tilts the top end after the filter, with two wide bands (about two octaves each) at 2 kHz and 4 kHz:
+and lopsided. **ASYM** (DIODE) pushes one half of the wave up before the filter (even harmonics; at full, a
+half-wave rectifier). **COLOR** tilts the top end after the filter, with two wide bands (about two octaves each) at 2 kHz and 4 kHz:
 right raises 4 kHz (up to +8 dB) and lowers 2 kHz by as much, left does the reverse, the middle is flat (FLAT,
 switched off). The screen shows what 4 kHz gets. Not on MS, where K4 is BITE. The defaults leave the LADD exactly as it was.
 
@@ -105,14 +106,15 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | Button | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
 | HOME | **PANEL** | BLEND | JUICE | SPIN | WARP |
-| HOME again | **PANEL 2** | EG1 TIME | EG2 TIME | VCO LVL | FILTER |
+| HOME again | **PANEL 2** | EG1 TIME | EG2 TIME | VCO LVL | |
 | SEQ | **CHARACTER** (SEQ again: back) | DRIVE | (by filter) | (by filter) | (by filter) |
-| SEL | **FILTER** | CUTOFF | RESON | EG LEVEL | HP CUT |
+| SEL | **FILTER** | FILTER (LADD, MS, VARI, DIODE) | CUTOFF | RESON | EG LEVEL |
+| SEL again | **FILTER 2** | HP CUT | HP RES | | |
 | ENV | **EG1 (FILT)**, **EG2 (AMP)** | ATTACK | DECAY | SUSTAIN | RELEASE |
-| ENV (after each EG) | **EG1 (FILT) DEST**, **EG2 (AMP) DEST** | DEST | LVL | | |
+| ENV (after each EG) | **EG1 (FILT) DEST**, **EG2 (AMP) DEST** | DEST | LVL | LOOP (OFF, 50 ms .. 8 s: the EG starts again while the key is held) | VEL (how much velocity scales it as a source; MIDI too) |
 | LFO | **M1**, **M1 DEST**, **M2**, **M2 DEST**, **M3**, **M3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / JITT/SMTH (STEP: RATE) |
-| EDIT | **SET** | GLIDE | (free; VCO LVL is on PANEL 2) | VCF TRACK | VCF FFM |
-| EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | HP RES |
+| EDIT | **SET** | GLIDE | SUB (middle off; right a sine, left a square, an octave down) | VCF TRACK | VCF FFM |
+| EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | |
 | FX | **FX1**, **FX2**, **FX3**, **FX MORE** | TYPE | | | MIX |
 | GLO | **GLOBAL** | TEMPO | VEL>CUT | VEL>VCA | DLY SYNC |
 | GLO again | **SETTINGS** | BEND (semitones) | MIDI CH | VELOCITY (on / fixed) | |
@@ -129,7 +131,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | ALGORITHM | The filter: LADD, MS, VARI, DIODE, on every page |
 | SEQ | The filter's CHARACTER page, and back |
 | ARP | **HOLD** (latch): lit while on. Let go of the keys and the note keeps sounding; the next key you play starts afresh. Turning HOLD off lets the note go. Works for MIDI notes too. Not saved with the patch. |
-| PLAY | Free (MONSUN's STORM, sequencer and GROOVE are gone) |
+| PLAY | Hold: **FREEZE** (from 0.2 s; lit): FX3's delay or reverb keeps what it has and takes nothing new, play over it; let go to release. Tap 3+ times: **TAP TEMPO** |
 
 The sound you are working on saves itself once no note is sounding; the slots only with SAVE. The 16 factory presets
 are still MONSUN's (MONSUN, DARKSUB, ACIDRN, ...), played through Spiral; SPIRALED's own come later.
@@ -142,19 +144,19 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | page | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
 | PANEL | 20 | 21 | 22 | 23 |
-| FILTER | 24 | 25 | 26 | 27 |
+| FILTER (old CCs kept) | 24 CUTOFF | 25 RESON | 26 EG LEVEL | 27 HP CUT (on FILTER 2) |
 | EG1 (FILT) | 28 | 29 | 30 | 31 |
 | EG2 (AMP) | 32 | 33 | 34 | 35 |
 | M1 | 36 | 37 | 38 | 39 |
 | M2 | 40 | 41 | 42 | 43 |
 | M3 | 44 | 45 | 46 | 47 |
-| SET | 48 | (49: free) | 50 | 51 |
-| SET 2 | 52 | 53 | 54 | 55 |
+| SET | 48 | 49 | 50 | 51 |
+| SET 2 | 52 | 53 | 54 | 55 (HP RES, on FILTER 2) |
 | FX1 DIST | 56 | 57 | 58 | 59 |
 | FX2 ENHANCE | 60 | 61 | 62 | 63 |
 | FX3 REFLECT | 102 | 103 | 104 | 105 |
 | FX MORE | 106 | 107 | 108 | 109 |
-| PANEL 2 | 110 | 111 | 112 | 113 (FILTER) |
+| PANEL 2 | 110 | 111 | 112 | 113 (FILTER, the switcher on the FILTER page) |
 | CHARACTER | 114 (DRIVE) | 115 | 116 | 117 |
 
 CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS, COLOR; MS HP CUT, HP RES, BITE;

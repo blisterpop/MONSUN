@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x33525053u            /* "SPR3" (SPIRAL: not MONSUN's settings; SPIRALED COLOR + COL: was SPR1) */
-#define BANK_MAGIC 0x44525053u           /* "SPRD" (SPIRALED COLOR moved the patch layout by a byte, and COL/CV2 the destinations: was SPRB; SPRC = round 1 of PR #11, whose saves have CV2 and would play the wrong destinations) */
+#define SET_MAGIC 0x34525053u            /* "SPR4" (SPIRAL: not MONSUN's settings; was SPR3 before the controls batch) */
+#define BANK_MAGIC 0x45525053u           /* "SPRE" (controls batch: WAVE/TUNE 2 out, SUB, LOOP, VEL, ASYM in; was SPRD) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -132,12 +132,13 @@ static void e_alloff(void)
 }
 /* ------------------------------------------------------------------ Seiten --- */
 enum { PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M1D, PG_M2, PG_M2D, PG_M3, PG_M3D, PG_SET1, PG_SET2,
-       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, PG_FCHAR, PG_E1D, PG_E2D, NPAGES };
+       PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, PG_FCHAR, PG_E1D, PG_E2D, PG_FILT2, NPAGES };
 /* PG_MAIN2: SPIRAL's PANEL 2; PG_FCHAR: SPIRALED's FILTER CHARACTER page (SEQ); PG_E1D/PG_E2D: SPIRALED's EG1/EG2 DEST */
 static const char *const PAGE_NAME[NPAGES] = {"PANEL", "FILTER", "EG1 (FILT)", "EG2 (AMP)", "M1", "M1 DEST", "M2",
                                               "M2 DEST", "M3", "M3 DEST", "SET", "SET 2", "FX1 DIST", "FX2 ENHANCE",
                                               "FX3 REFLECT", "FX MORE", "GLOBAL", "SETTINGS",
-                                              "PANEL 2", "CHARACTER", "EG1 (FILT) DEST", "EG2 (AMP) DEST"};
+                                              "PANEL 2", "CHARACTER", "EG1 (FILT) DEST", "EG2 (AMP) DEST",
+                                              "FILTER 2"};
 
 enum { K_NONE, K_PARAM, K_LVL, K_DEST, K_MSEL, K_MVAL, K_TEMPO, K_BEND, K_MCH,
        K_TOUCH };
@@ -145,22 +146,23 @@ typedef struct { uint8_t kind, id; } kdef;
 
 static const kdef PAGE_K[NPAGES][4] = {
     {{K_PARAM, P_SBLEND}, {K_PARAM, P_SJUICE}, {K_PARAM, P_SSPIN}, {K_PARAM, P_SWARP}},   /* SPIRAL */
-    {{K_PARAM, P_CUTOFF}, {K_PARAM, P_RESON}, {K_PARAM, P_EGLVL}, {K_PARAM, P_HPCUT}},
+    {{K_PARAM, P_FTYPE}, {K_PARAM, P_CUTOFF}, {K_PARAM, P_RESON}, {K_PARAM, P_EGLVL}},   /* SPIRALED: the switcher first; HP on FILTER 2 */
     {{K_PARAM, P_FA}, {K_PARAM, P_FD}, {K_PARAM, P_FS}, {K_PARAM, P_FR}},
     {{K_PARAM, P_AA}, {K_PARAM, P_AD}, {K_PARAM, P_AS}, {K_PARAM, P_AR}},
     {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}},          /* die Modulatoren: nach ihrem Modus (kdef_of) */
-    {{K_PARAM, P_GLIDE}, {K_NONE, 0}, {K_PARAM, P_TRACK}, {K_PARAM, P_FFM}},   /* SPIRALED: VCO LVL only on PANEL 2 */
-    {{K_PARAM, P_VCALVL}, {K_PARAM, P_LEGATO}, {K_PARAM, P_GMODE}, {K_PARAM, P_HPRES}},
+    {{K_PARAM, P_GLIDE}, {K_PARAM, P_SUB}, {K_PARAM, P_TRACK}, {K_PARAM, P_FFM}},   /* SPIRALED: VCO LVL only on PANEL 2; K2 SUB */
+    {{K_PARAM, P_VCALVL}, {K_PARAM, P_LEGATO}, {K_PARAM, P_GMODE}, {K_NONE, 0}},   /* SPIRALED: HP RES on FILTER 2 */
     {{K_PARAM, P_X1TYPE}, {K_PARAM, P_X1GAIN}, {K_PARAM, P_X1LVL}, {K_PARAM, P_X1MIX}},
     {{K_PARAM, P_X2TYPE}, {K_PARAM, P_X2DEPTH}, {K_PARAM, P_X2SPD}, {K_PARAM, P_X2MIX}},
     {{K_PARAM, P_X3TYPE}, {K_PARAM, P_X3P1}, {K_PARAM, P_X3P2}, {K_PARAM, P_X3MIX}},
     {{K_PARAM, P_X2WIDTH}, {K_PARAM, P_X2FEED}, {K_PARAM, P_X3FEED}, {K_PARAM, P_X3DAMP}},
     {{K_TEMPO, 0}, {K_PARAM, P_VELCUT}, {K_PARAM, P_VELVCA}, {K_PARAM, P_X3SYNC}},
     {{K_BEND, 0}, {K_MCH, 0}, {K_TOUCH, 0}, {K_NONE, 0}},
-    {{K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}, {K_PARAM, P_VCOLVL}, {K_PARAM, P_FTYPE}},   /* SPIRAL: PANEL 2 (+ FILTER) */
+    {{K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}, {K_PARAM, P_VCOLVL}, {K_NONE, 0}},   /* SPIRAL: PANEL 2 (SPIRALED: the switcher on FILTER 2) */
     {{0}},                               /* SPIRALED: FILTER CHARACTER, by the filter type (kdef_of) */
-    {{K_DEST, MN_SRC_EG1}, {K_LVL, MN_SRC_EG1}, {K_NONE, 0}, {K_NONE, 0}},           /* SPIRALED: EG1 (FILT) DEST */
-    {{K_DEST, MN_SRC_EG1 + 1}, {K_LVL, MN_SRC_EG1 + 1}, {K_NONE, 0}, {K_NONE, 0}},   /* SPIRALED: EG2 (AMP) DEST */
+    {{K_DEST, MN_SRC_EG1}, {K_LVL, MN_SRC_EG1}, {K_PARAM, P_E1LOOP}, {K_PARAM, P_E1VEL}},           /* SPIRALED: EG1 (FILT) DEST */
+    {{K_DEST, MN_SRC_EG1 + 1}, {K_LVL, MN_SRC_EG1 + 1}, {K_PARAM, P_E2LOOP}, {K_PARAM, P_E2VEL}},   /* SPIRALED: EG2 (AMP) DEST */
+    {{K_PARAM, P_HPCUT}, {K_PARAM, P_HPRES}, {K_NONE, 0}, {K_NONE, 0}},   /* SPIRALED: FILTER 2 (SEL again) */
 };
 
 enum { R_HEAD = 1, R_MID = 2, R_OLED = 4, R_ALL = 7 };   /* was neu gezeichnet wird */
@@ -174,6 +176,8 @@ static struct {
     uint32_t keys, btn;
     uint8_t page, redraw, back;          /* back: where SEQ returns to from FILTER CHARACTER */
     uint8_t hold;                        /* SPIRALED: HOLD (ARP) */
+    uint8_t freeze, ntap;                /* SPIRALED: PLAY: FREEZE while held, taps for TEMPO */
+    uint32_t play_t, tap_t[4];
     uint8_t intro;                       /* die Eröffnung läuft */
     uint32_t intro_at, frame;
     int32_t peak_drawn;
@@ -320,8 +324,8 @@ static kdef kdef_of(int k)
     kdef d = {K_NONE, 0};
     int m = mod_of_page(ui.page);
     if (ui.page == PG_FCHAR) {           /* SPIRALED: DRIVE, then what this filter type has */
-        static const uint8_t FK[MN_NFT][3] = {{P_FSLOPE, P_FBASS, P_FCOLOR}, {P_HPCUT, P_HPRES, P_FBITE},
-                                              {P_FMORPH, 0, P_FCOLOR}, {P_FBASS, 0, P_FCOLOR}};
+        static const uint8_t FK[MN_NFT][3] = {{P_FSLOPE, P_FBASS, P_FCOLOR}, {0, 0, P_FBITE},
+                                              {P_FMORPH, P_FBASS, P_FCOLOR}, {P_FBASS, P_FASYM, P_FCOLOR}};
         int ft = mn_list_index(P_FTYPE, edit.p[P_FTYPE]);
         d.kind = K_PARAM;
         d.id = k ? FK[ft][k - 1] : P_FDRIVE;
@@ -459,14 +463,6 @@ static void val_text(kdef d, char *t)
             return;
         }
         switch (id) {
-        case P_WAVE: text_cat(t, MN_WAVE_NAME[mn_wave_index(v)]); return;
-        case P_TUNE2: {
-            float s = mn_tune2_semis(v);
-            if (s > 0.04f)
-                text_cat(t, "+");
-            dec1_text(s, t + txt_len(t));
-            return;
-        }
         case P_CUTOFF: hz_text(mn_cutoff_hz(v), t); return;
         case P_SSPIN: hz_text(mn_spin_hz(v), t); return;     /* SPIRAL */
         case P_SWARP: hz_text(mn_warp_hz(v), t); return;
@@ -493,6 +489,22 @@ static void val_text(kdef d, char *t)
         case P_FSLOPE: int_text(24 - (v * 12 + 63) / 127, t); text_cat(t, " DB"); return;
         case P_FBASS:
         case P_FBITE: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
+        case P_SUB:                      /* SPIRALED: right a sine, left a square */
+            if (v == 64) {
+                text_cat(t, "OFF");
+                return;
+            }
+            text_cat(t, v > 64 ? "SINE " : "SQR ");
+            int_text(v > 64 ? (v - 64) * 100 / 63 : (64 - v) * 100 / 64, t + txt_len(t));
+            text_cat(t, "%");
+            return;
+        case P_E1LOOP:
+        case P_E2LOOP:                   /* SPIRALED: 0 = no loop */
+            if (!v)
+                text_cat(t, "OFF");
+            else
+                ms_text(mn_loop_ms(v), t);
+            return;
         case P_FCOLOR:                   /* SPIRALED: what 4 kHz gets (2 kHz the opposite) */
             if (v == 64) {
                 text_cat(t, "FLAT");
@@ -622,6 +634,7 @@ static int32_t knob_step(int k, int32_t e)
     case PG_MAIN:
     case PG_MAIN2: return accel(EN_K1 + k, e, 2, 4) * 5;
     case PG_FILTER:
+    case PG_FILT2:
     case PG_FCHAR:
     case PG_FENV:
     case PG_AENV: return accel(EN_K1 + k, e, 2, 4) * 3;
@@ -716,6 +729,16 @@ static void cc_in(uint32_t n, uint32_t v)
     ui.page = CC_PAGES[i / 4];
     d = kdef_of(k);
     ui.page = was;
+    {   /* SPIRALED: the filter controls moved (FILTER: switcher first; HP on FILTER 2); their CCs stay as before */
+        static const uint8_t OLD_CC[6] = {24, 25, 26, 27, 55, 113};
+        static const uint8_t OLD_P[6] = {P_CUTOFF, P_RESON, P_EGLVL, P_HPCUT, P_HPRES, P_FTYPE};
+        int j;
+        for (j = 0; j < 6; j++)
+            if (n == OLD_CC[j]) {
+                d.kind = K_PARAM;
+                d.id = OLD_P[j];
+            }
+    }
     switch (d.kind) {
     case K_PARAM: {
         int x = (int)v;
@@ -824,7 +847,7 @@ static void button(uint32_t i)
     }
     switch (i) {
     case B_HOME: page_set(ui.page == PG_MAIN ? PG_MAIN2 : PG_MAIN); break;   /* PANEL, PANEL 2 (SPIRAL) */
-    case B_SEL: page_set(PG_FILTER); break;
+    case B_SEL: page_set(ui.page == PG_FILTER ? PG_FILT2 : PG_FILTER); break;   /* SPIRALED: FILTER, FILTER 2 */
     case B_ENV:                          /* SPIRALED: EG1 (FILT), its DEST, EG2 (AMP), its DEST */
         page_set(ui.page == PG_FENV ? PG_E1D : ui.page == PG_E1D ? PG_AENV : ui.page == PG_AENV ? PG_E2D : PG_FENV);
         break;
@@ -847,6 +870,28 @@ static void button(uint32_t i)
         mn_hold(&eng, ui.hold);
         plat_unlock(f);
         app_say("HOLD", ui.hold ? "ON" : "OFF");
+        break;
+    }
+    case B_PLAY: {                       /* SPIRALED: hold = FREEZE (from 200 ms on), 3+ quick taps = TAP TEMPO */
+        uint32_t now = plat_ms();
+        ui.play_t = now;
+        if (ui.ntap && now - ui.tap_t[(ui.ntap - 1) & 3u] > 1500u)
+            ui.ntap = 0;                 /* too slow: a new count */
+        ui.tap_t[ui.ntap & 3u] = now;
+        ui.ntap++;
+        if (ui.ntap >= 3) {
+            int n = ui.ntap > 4 ? 4 : ui.ntap, bpm;
+            uint32_t span = now - ui.tap_t[(ui.ntap - (uint32_t)n) & 3u];
+            bpm = (int)((60000u * (uint32_t)(n - 1) + span / 2u) / (span ? span : 1u));
+            if (bpm >= 30 && bpm <= 300) {
+                char t[8];
+                edit.bpm = (uint16_t)bpm;
+                edited();
+                t[0] = 0;
+                int_text(bpm, t);
+                app_say("TEMPO", t);
+            }
+        }
         break;
     }
     case B_REC: ui.rec_t = plat_ms(); break;   /* 1 s halten: das Werks-Preset (SPIRALED: PLAY is free) */
@@ -879,6 +924,17 @@ static void button(uint32_t i)
 
 static void held_buttons(uint32_t btn)
 {
+    if (ui.play_t) {                     /* SPIRALED: FREEZE while PLAY is held (after 200 ms: taps don't freeze) */
+        int want = (btn >> B_PLAY & 1u) && plat_ms() - ui.play_t >= 200u;
+        if (!(btn >> B_PLAY & 1u))
+            ui.play_t = 0;
+        if (want != ui.freeze) {
+            ui.freeze = (uint8_t)want;
+            mn_freeze(&eng, want);
+            if (want)
+                app_say("FREEZE", "");
+        }
+    }
     if (ui.rec_t) {
         if (!(btn >> B_REC & 1u))
             ui.rec_t = 0;
@@ -940,7 +996,7 @@ static void lights(void)
 {
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_SEL, B_ENV, B_ENV, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO,
                                              B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_HOME, B_SEQ, B_ENV,
-                                             B_ENV};
+                                             B_ENV, B_SEL};
     uint32_t btn = 1u << PAGE_BTN[ui.page], dimb, lit = 0, k;
     if (ui.saving && (plat_ms() / 250u) & 1u)
         btn |= 1u << B_SAVE;
@@ -948,6 +1004,8 @@ static void lights(void)
         btn |= 1u << (set.oct > 3 ? B_OCTUP : B_OCTDN);
     if (ui.hold)
         btn |= 1u << B_ARP;              /* SPIRALED: HOLD on */
+    if (ui.freeze)
+        btn |= 1u << B_PLAY;             /* SPIRALED: FREEZE */
     for (k = 0; k < NKEYS; k++)          /* C-Tasten glimmen: Orientierung */
         if ((key_base() + (int)k) % 12 == 0)
             lit |= 1u << k;
@@ -1120,8 +1178,8 @@ static void draw_knob(int k, int32_t cx, int32_t y, uint32_t now)
 /* ---- die Seitengruppen: kleine Leuchtpunkte, wo man in der Gruppe ist ---- */
 static void group_of(int pg, int *i, int *n)
 {
-    static const uint8_t G0[NPAGES] = {0, 0, 0, 2, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 1, 0, 1, 3};
-    static const uint8_t GN[NPAGES] = {2, 1, 4, 4, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2, 1, 4, 4};
+    static const uint8_t G0[NPAGES] = {0, 0, 0, 2, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 1, 0, 1, 3, 1};
+    static const uint8_t GN[NPAGES] = {2, 2, 4, 4, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2, 1, 4, 4, 2};
     *i = G0[pg];
     *n = GN[pg];
 }
@@ -1490,7 +1548,7 @@ static void oled_save(void)
 
 static int oled_animated(void)           /* diese Seiten bewegen sich: das OLED jeden zweiten Frame neu */
 {
-    return ui.page == PG_MAIN || ui.page == PG_MAIN2 || ui.page == PG_FILTER || ui.page == PG_FCHAR || ui.page == PG_FENV
+    return ui.page == PG_MAIN || ui.page == PG_MAIN2 || ui.page == PG_FILTER || ui.page == PG_FILT2 || ui.page == PG_FCHAR || ui.page == PG_FENV
            || ui.page == PG_AENV
            || ui.page == PG_SET1 || ui.page == PG_SET2 || mod_of_page(ui.page) >= 0
            || ui.page == PG_GLO1 || ui.page == PG_GLO2;
@@ -1509,6 +1567,7 @@ static void draw_oled(void)
         case PG_MAIN:
         case PG_MAIN2: oled_scope(); break;
         case PG_FILTER:
+        case PG_FILT2:
         case PG_FCHAR: oled_filter(); break;
         case PG_FENV: oled_env(1); break;
         case PG_E1D: oled_dest(MN_SRC_EG1, "EG1 (FILT)", 0); break;   /* SPIRALED */
@@ -1920,6 +1979,10 @@ int app_expect(const char *what, int *got)
         *got = set.edited;
     else if (!strcmp(what, "bpm"))
         *got = edit.bpm;
+    else if (!strcmp(what, "freeze"))    /* SPIRALED */
+        *got = eng.freeze;
+    else if (!strcmp(what, "hold"))
+        *got = eng.hold;
     else if (!strcmp(what, "note"))
         *got = eng.note;
     else if (!strcmp(what, "gate"))

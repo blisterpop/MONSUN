@@ -65,20 +65,20 @@ tap FX
 wait 30
 expect page 12
 shot fx.png
-# (SPIRAL) STEP mode gets its own RATE: M1 MODE to STEP, then RATE on M1 DEST's K4 (p51)
+# (SPIRAL) STEP mode gets its own RATE: M1 MODE to STEP, then RATE on M1 DEST's K4 (p49)
 tap LFO
 wait 30
 expect page 4
 turn K1 10
 wait 30
-expect p43 127
+expect p41 127
 tap LFO
 wait 30
 expect page 5
-expect p51 60
+expect p49 60
 turn K4 4
 wait 30
-expect p51 64
+expect p49 64
 shot m1step_rate.png
 # SEQ opens FILTER CHARACTER (page 19) and goes back again; PLAY and ARP are free: the page stays
 tap SEQ

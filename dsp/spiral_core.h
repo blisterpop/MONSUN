@@ -23,7 +23,8 @@ enum { MO_MODE, MO_SYNC, MO_LRATE, MO_LWAVE, MO_LFADE, MO_EA, MO_EDR, MO_ES, MO_
 
 enum {
     /* die linke Panelseite */
-    P_WAVE, P_TUNE2, P_CUTOFF, P_RESON, P_EGLVL, P_FTIME, P_ATIME,
+    P_CUTOFF,   /* (SPIRALED: MONSUN's WAVE and TUNE 2 removed: the Spiral voice has no VCOs) */
+    P_RESON, P_EGLVL, P_FTIME, P_ATIME,
     /* Hüllkurven */
     P_FA, P_FD, P_FS, P_FR, P_AA, P_AD, P_AS, P_AR,
     /* SET */
@@ -46,6 +47,10 @@ enum {
     P_M1JS, P_M2JS, P_M3JS,
     /* SPIRALED: COLOR, a 2-band tilt after the filter (2 kHz / 4 kHz, ±8 dB); not on MS */
     P_FCOLOR,
+    /* SPIRALED (controls batch): SUB (center off; right a sine, left a square, an octave down), EG1/EG2 LOOP
+     * (0 off, else the time after which the EG starts again while the key is held), EG1/EG2 VEL (how much velocity
+     * scales the EG as a modulation source), DIODE ASYM (lopsided saturation into the diode filter) */
+    P_SUB, P_E1LOOP, P_E2LOOP, P_E1VEL, P_E2VEL, P_FASYM,
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -91,9 +96,6 @@ extern const char *const MN_DEST_LONG[MN_NDEST];
 extern const char *const MN_DIV_NAME[MN_NDIV];
 extern const float MN_DIV_BEATS[MN_NDIV];   /* Länge in Vierteln */
 
-/* die WAVE-Stellungen (der Regler blendet zwischen ihnen) */
-#define MN_NWAVES 8
-extern const char *const MN_WAVE_NAME[MN_NWAVES];
 
 /* ---------------------------------------------------------------- ein Klang --- */
 #define MN_MSTEPS 16
@@ -116,7 +118,7 @@ typedef struct { float s0, s1, s2, s3, t0, t1, t2, last, p3; } mn_ladder;
 typedef struct { float s1, s2, gam; } mn_svf;
 /* SPIRALED: the diode ladder, four TPT integrators; m/c = its zero-delay solution for the current cutoff/resonance */
 typedef struct { float s[4], m[16], c[4]; } mn_diode;
-typedef struct { float level; int stage; float a_inc, d_coef, r_coef, sus; } mn_adsr;   /* stage 0 aus, 1 A, 2 D/S, 3 R */
+typedef struct { float level; int stage; float a_inc, d_coef, r_coef, sus; int loop_n, loop_c; } mn_adsr;   /* stage 0 aus, 1 A, 2 D/S, 3 R; SPIRALED: LOOP every loop_n samples (0: off) */
 
 typedef struct {
     float ph, out, target, held, fade, fade_t, chaos;
@@ -183,6 +185,8 @@ typedef struct {
     mn_diode dio;                        /* SPIRALED: DIODE */
     int u_ftype;
     float u_drive, u_dmake, u_slope, u_bassf, u_bite, u_morph;
+    float u_sub, sub_ph, u_asym, asym_dc, u_e1vel, u_e2vel;   /* SPIRALED: SUB, DIODE ASYM, EG VEL */
+    int freeze;                          /* SPIRALED: FREEZE (PLAY held): FX3 holds what it has */
     int col_on, u_colok;                 /* SPIRALED: COLOR (two peaking biquads, 2 kHz and 4 kHz) */
     float col_c[2][5], col_z[2][2], u_coldb, col_db;
     mn_adsr fe, ae;
@@ -196,7 +200,7 @@ typedef struct {
     float mmd[6];                        /* SPIRALED: M1..M3 RATE/LVL from the last pass (modulators reading each other) */
     float md[MN_NDEST];                  /* die Summe zu jedem Ziel, jetzt */
     /* umgerechnet */
-    float u_wave, u_tune2, u_cut, u_res, u_egl, u_track, u_ffm, u_vco, u_vca, u_velcut, u_velvca;
+    float u_cut, u_res, u_egl, u_track, u_ffm, u_vco, u_vca, u_velcut, u_velvca;
     float u_glide, u_hp, u_hpq;
     int legato, auto_glide;
     float lvl[MN_NSRC][MN_NDEST];
@@ -222,6 +226,7 @@ void mn_note_on(mn_engine *e, int note, int vel);
 void mn_note_off(mn_engine *e, int note);
 void mn_all_off(mn_engine *e);
 void mn_midi_clock(mn_engine *e);
+void mn_freeze(mn_engine *e, int on);    /* SPIRALED: FX3 (delay / reverb) holds what is in it; dry still plays */
 void mn_hold(mn_engine *e, int on);      /* SPIRALED: latch: released notes keep sounding until a new note or HOLD off */
 void mn_bend(mn_engine *e, int v14);     /* 0..16383, 8192 Mitte */
 
@@ -233,16 +238,15 @@ int mn_mod_step(const mn_engine *e, int m);
 float mn_cutoff_hz(int v);
 float mn_env_ms(int v, int attack);
 float mn_lfo_hz(int v);
-float mn_tune2_semis(int v);
 float mn_glide_ms(int v);
 float mn_spin_hz(int v);                 /* SPIRAL */
 float mn_warp_hz(int v);
 float mn_juice(int v);
 float mn_drive(int v);                  /* SPIRALED */
 float mn_bassf(int v);
+float mn_loop_ms(int v);                 /* SPIRALED: EG LOOP, 0 = off */
 int mn_list_index(int id, int v);        /* MK_LIST: welcher Eintrag */
 int mn_list_value(int id, int idx);      /* der Bytewert eines Eintrags */
-int mn_wave_index(int v);
 
 /* Werks-Presets */
 #define MN_NPRESETS 16

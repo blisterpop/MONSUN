@@ -228,6 +228,10 @@ static void adsr_set(mn_adsr *a, int va, int vd, int vs, int vr, float scale, fl
 
 static inline float adsr_run(mn_adsr *a)
 {
+    if (a->loop_n && (a->stage == 1 || a->stage == 2) && ++a->loop_c >= a->loop_n) {
+        a->loop_c = 0;                   /* SPIRALED: LOOP: the attack again, from where it stands (no click) */
+        a->stage = 1;
+    }
     switch (a->stage) {
     case 1:
         a->level += a->a_inc;
@@ -376,8 +380,6 @@ static void voice_update(mn_engine *e)
 {
     const uint8_t *p = e->pt->p;
     int m, d;
-    e->u_wave = nrm(p[P_WAVE]) * (float)(MN_NWAVES - 1);
-    e->u_tune2 = mn_tune2_semis(p[P_TUNE2]);
     e->u_cut = nrm(p[P_CUTOFF]) * 10.0f;               /* Oktaven über 20 Hz */
     e->u_res = nrm(p[P_RESON]);
     e->u_egl = bipn(p[P_EGLVL]);
@@ -429,6 +431,12 @@ static void voice_update(mn_engine *e)
     e->u_hpq = nrm(p[P_HPRES]);
     adsr_set(&e->fe, p[P_FA], p[P_FD], p[P_FS], p[P_FR], time_scale(bipn(p[P_FTIME])), e->sr);
     adsr_set(&e->ae, p[P_AA], p[P_AD], p[P_AS], p[P_AR], time_scale(bipn(p[P_ATIME])), e->sr);
+    e->fe.loop_n = (int)(mn_loop_ms(p[P_E1LOOP]) * 0.001f * e->sr);   /* SPIRALED: LOOP (0: off) */
+    e->ae.loop_n = (int)(mn_loop_ms(p[P_E2LOOP]) * 0.001f * e->sr);
+    e->u_e1vel = nrm(p[P_E1VEL]);
+    e->u_e2vel = nrm(p[P_E2VEL]);
+    e->u_sub = bipn(p[P_SUB]);            /* SPIRALED: SUB: + sine, - square */
+    e->u_asym = nrm(p[P_FASYM]);          /* SPIRALED: DIODE ASYM: 0 .. a half-wave rectifier */
     for (m = 0; m < MN_NSRC; m++)        /* (SPIRALED: + EG1, EG2) */
         for (d = 0; d < MN_NDEST; d++) {
             float l = bipn(e->pt->lvl[m][d]);
@@ -454,6 +462,7 @@ static void voice_on(mn_engine *e, int note, float vel, int from_seq_tie)
     if (!legato_now) {
         e->vel = vel;
         e->fe.stage = e->ae.stage = 1;
+        e->fe.loop_c = e->ae.loop_c = 0;   /* SPIRALED: LOOP counts from the key */
         mods_key(e);
     }
     e->gate = 1;
@@ -531,6 +540,15 @@ static void voice_render(mn_engine *e, float *out, int n)
             int sub;
             float tri2 = 1.0f - 4.0f * mn_abs(e->sp_p2 - 0.5f);   /* (SPIRAL: VCF FM from saw 2's phase) */
             float spv = spiral_step(e, f1 / e->sr, mn_clamp(e->u_sblend + md[D_WAVE], 0.0f, 1.0f));
+            if (e->u_sub != 0.0f) {          /* SPIRALED: SUB, an octave down, after the Spiral's clip, before the filter;
+                                              * right a sine, left a raw square (gritty, like the saws) */
+                float s;
+                e->sub_ph += f1 * 0.5f / e->sr;
+                if (e->sub_ph >= 1.0f)
+                    e->sub_ph -= 1.0f;
+                s = e->u_sub > 0.0f ? sp_cos2pi(e->sub_ph) : e->sub_ph < 0.5f ? 0.7f : -0.7f;
+                spv += mn_abs(e->u_sub) * s;
+            }
             if (!(j & 1)) {                  /* der Filter alle zwei Samples neu (22 kHz Steuerrate) */
                 float fc = 20.0f * mn_exp2(cut + egl * fe + ffm * tri2);
                 fc = mn_clamp(fc, 15.0f, fmax);
@@ -544,7 +562,7 @@ static void voice_render(mn_engine *e, float *out, int n)
                     g = tpt_g(fc / (e->sr * (float)os));
                     r2 = 2.0f * mn_clamp(1.0f - 0.94f * res, 0.06f, 1.0f);   /* Q up to ~8; it never oscillates */
                     inv = 1.0f / (1.0f + g * (r2 + g));
-                    comp = 1.0f;
+                    comp = 1.0f + 4.0f * res * e->u_bassf;   /* SPIRALED: BASS on VARI too (as much as on LADD) */
                     break;
                 case FT_DIODE:
                     g = tpt_g(fc * DIODE_FC / (e->sr * (float)os)) * (1.0f / DIODE_PEAK);
@@ -570,7 +588,13 @@ static void voice_render(mn_engine *e, float *out, int n)
                     y = ms_run(&e->ms_lp, xin, g, k, e->u_bite, 0);
                     break;
                 case FT_SVF: y = svf_run(&e->svf, mn_soft(xin), g, r2, inv, e->u_morph); break;
-                case FT_DIODE: y = diode_run(&e->dio, mn_soft(xin)); break;
+                case FT_DIODE: { /* SPIRALED: ASYM: one half of the wave pushed up (x + a|x|: even harmonics, at full
+                                  * a half-wave rectifier); the DC that makes is followed and taken off */
+                    float xs = mn_soft(xin), ax = mn_abs(xs);
+                    e->asym_dc += 0.0005f * (ax - e->asym_dc);
+                    y = diode_run(&e->dio, xs + e->u_asym * (ax - e->asym_dc));
+                    break;
+                }
                 default:
                     y = ladder_run(&e->vcf, xin, g, k);
                     y += (e->vcf.s1 - y) * e->u_slope;   /* SLOPE: from the 4th stage (24 dB) to the 2nd (12 dB) */

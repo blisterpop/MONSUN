@@ -200,6 +200,8 @@ static void mods_run(mn_engine *e, int n)
      * EG1 on the cutoff by EG LEVEL, EG2 on the volume) */
     for (m = MN_SRC_EG1; m < MN_NSRC; m++) {
         float out = m == MN_SRC_EG1 ? e->fe.level : e->ae.level;
+        float vs = m == MN_SRC_EG1 ? e->u_e1vel : e->u_e2vel;
+        out *= 1.0f - vs + vs * e->vel;  /* SPIRALED: VEL (EG DEST K4): how much velocity scales it, MIDI too */
         for (dd = 0; dd < MN_NDEST; dd++)
             e->md[dd] += out * e->lvl[m][dd];
     }

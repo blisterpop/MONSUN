@@ -23,8 +23,6 @@ const char *const MN_DIV_NAME[MN_NDIV] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS
                                           "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64", "1/128"};
 const float MN_DIV_BEATS[MN_NDIV] = {64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.6666667f, 0.5f, 0.3333333f, 0.25f,
                                      0.1666667f, 0.125f, 0.0625f, 0.03125f};
-const char *const MN_WAVE_NAME[MN_NWAVES] = {"TRI", "SAW", "2 SAW", "SAW+SQR", "2 SQR", "PULSE", "FM SOFT",
-                                             "FM HARD"};
 
 #define MOD_PARAMS(n)                                                                    \
     {"M" n " Mode", "MODE", 0, MK_LIST, MN_NMODES, MN_MODE_NAME},                       \
@@ -41,8 +39,6 @@ const char *const MN_WAVE_NAME[MN_NWAVES] = {"TRI", "SAW", "2 SAW", "SAW+SQR", "
     {"M" n " Steps", "#", 7, MK_LIST, MN_MSTEPS, 0}
 
 const mn_param_info MN_PARAMS[MN_NP] = {
-    {"Wave", "WAVE", 18, MK_UNI, 0, 0},
-    {"Tune 2", "TUNE 2", 64, MK_BIP, 0, 0},
     {"Cutoff", "CUTOFF", 80, MK_UNI, 0, 0},
     {"Resonance", "RESON", 20, MK_UNI, 0, 0},
     {"Filter EG Level", "EG LEVEL", 90, MK_BIP, 0, 0},
@@ -105,6 +101,13 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"M3 Jitter/Smooth", "JITT/SMTH", 64, MK_BIP, 0, 0},
     /* SPIRALED: COLOR (center flat; right: 4 kHz up, 2 kHz down; left: the reverse) */
     {"Filter Color", "COLOR", 64, MK_BIP, 0, 0},
+    /* SPIRALED (controls batch) */
+    {"Sub", "SUB", 64, MK_BIP, 0, 0},
+    {"EG1 Loop", "LOOP", 0, MK_UNI, 0, 0},
+    {"EG2 Loop", "LOOP", 0, MK_UNI, 0, 0},
+    {"EG1 Velocity", "VEL", 0, MK_UNI, 0, 0},
+    {"EG2 Velocity", "VEL", 0, MK_UNI, 0, 0},
+    {"Diode Asym", "ASYM", 0, MK_UNI, 0, 0},
 };
 
 /* ------------------------------------------------------------- Umrechnungen --- */
@@ -115,13 +118,8 @@ float mn_env_ms(int v, int attack)
     return attack ? 1.0f * mn_exp2(n * 13.3f) : 2.0f * mn_exp2(n * 12.9f);   /* A 1 ms .. 10 s, D/R 2 ms .. 15 s */
 }
 float mn_lfo_hz(int v) { return 0.02f * mn_exp2((float)v / 127.0f * 11.3f); }                  /* 0.02 .. 50 Hz */
+float mn_loop_ms(int v) { return v ? 50.0f * mn_exp2((float)(v - 1) / 126.0f * 7.3219f) : 0.0f; }   /* SPIRALED: 0 off, 50 ms .. 8 s */
 float mn_glide_ms(int v) { return v ? 2.0f * mn_exp2((float)v / 127.0f * 10.0f) : 0.0f; }      /* bis 2 s */
-float mn_tune2_semis(int v)
-{
-    float b = ((float)v - 64.0f) / 63.0f;                /* fein um die Mitte (Schwebung), grob am Rand (Quinte, Oktave) */
-    b = b < -1.0f ? -1.0f : b > 1.0f ? 1.0f : b;
-    return 24.0f * b * b * b;
-}
 int mn_list_index(int id, int v)
 {
     int n = MN_PARAMS[id].n;
@@ -138,11 +136,6 @@ int mn_list_value(int id, int idx)
         return 0;
     idx = idx < 0 ? 0 : idx >= n ? n - 1 : idx;
     return (idx * 127 + (n - 1) / 2) / (n - 1);
-}
-int mn_wave_index(int v)
-{
-    int i = (v * (MN_NWAVES - 1) + 63) / 127;
-    return i < 0 ? 0 : i >= MN_NWAVES ? MN_NWAVES - 1 : i;
 }
 
 void mn_patch_init(mn_patch *pt)

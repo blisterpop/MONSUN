@@ -1,7 +1,7 @@
-# SPIRALED phase 3: the filter switcher. ALGORITHM picks the filter (p83: 0 LADD, 42 MS, 85 VARI, 127 DIODE),
+# SPIRALED phase 3: the filter switcher. ALGORITHM picks the filter (p81: 0 LADD, 42 MS, 85 VARI, 127 DIODE),
 # SEQ opens FILTER CHARACTER (page 19), whose knobs follow the filter; MIDI: CC 113 = FILTER, CC 114..117 = the page
 wait 2600
-expect p83 0
+expect p81 0
 tap SEQ
 wait 30
 expect page 19
@@ -11,31 +11,42 @@ shot f_ladder.png
 key 7 up
 turn K2 127
 wait 30
-expect p85 127
+expect p83 127
 shot f_ladder12.png
 turn K2 -127
 turn ALGO 1
 wait 60
-expect p83 42
+expect p81 42
 shot f_big_ms20.png
 wait 1000
-turn K2 15
-turn K3 127
 turn K4 60
 wait 30
-expect p24 45
-expect p25 127
-expect p87 127
+expect p85 127
+# HP CUT / HP RES now on FILTER 2 (SEL twice; page 22): K1 HP CUT, K2 HP RES (the switcher: FILTER K1)
+tap SEL
+wait 30
+tap SEL
+wait 30
+expect page 22
+turn K1 15
+turn K2 127
+wait 30
+expect p22 45
+expect p23 127
+shot f_filter2.png
+tap SEQ
+wait 30
+expect page 19
 key 7 down 100
 wait 400
 shot f_ms20.png
 key 7 up
 turn ALGO 1
 wait 30
-expect p83 85
+expect p81 85
 turn K2 21
 wait 30
-expect p88 63
+expect p86 63
 wait 1000
 key 7 down 100
 wait 400
@@ -43,28 +54,28 @@ shot f_svf_bp.png
 key 7 up
 turn ALGO 1
 wait 1000
-expect p83 127
+expect p81 127
 key 7 down 100
 wait 400
 shot f_diode.png
 key 7 up
 turn ALGO 5
 wait 30
-expect p83 127
+expect p81 127
 turn ALGO -9
 wait 30
-expect p83 0
+expect p81 0
 # MIDI
 midi B0 71 7F
 wait 30
-expect p83 127
+expect p81 127
 midi B0 72 00
 wait 30
-expect p84 0
+expect p82 0
 midi B0 73 7F
 wait 30
-expect p86 127
+expect p84 127
 midi B0 71 00
 wait 30
-expect p83 0
+expect p81 0
 expect edited 1
