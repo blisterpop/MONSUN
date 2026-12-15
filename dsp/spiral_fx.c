@@ -222,6 +222,13 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         for (c = 0; c < 12; c++)
             len[c] = (int)((float)f->clen[c] * size);
     }
+    if (e->freeze) {                     /* SPIRALED: FREEZE: no new input, no loss, no damping */
+        fb3 = 1.0f;
+        lpc = 1.0f;
+        hpc = 0.0f;
+        rfb = 0.998f;
+        cdamp = 0.0f;
+    }
     for (i = 0; i < n; i++) {
         float x = in[i], L, R;
         /* ---- Hochpass ---- */
@@ -290,11 +297,12 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
                 f->dhr += hpc * (f->dfr - f->dhr);
                 il = f->dfl - f->dhl;
                 ir = f->dfr - f->dhr;
+                float fl = e->freeze ? 0.0f : L, fr = e->freeze ? 0.0f : R;   /* SPIRALED: FREEZE: no new input */
                 if (x3 == X3_DELAY) {
-                    f->dl[f->dpos] = to16(mn_soft(L + il * fb3));
-                    f->dr[f->dpos] = to16(mn_soft(R + ir * fb3));
+                    f->dl[f->dpos] = to16(mn_soft(fl + il * fb3));
+                    f->dr[f->dpos] = to16(mn_soft(fr + ir * fb3));
                 } else {                 /* Ping Pong: links der Eingang und das rechte Echo, rechts das linke */
-                    f->dl[f->dpos] = to16(mn_soft(0.5f * (L + R) + ir * fb3));
+                    f->dl[f->dpos] = to16(mn_soft(0.5f * (fl + fr) + ir * fb3));
                     f->dr[f->dpos] = to16(il);
                 }
                 if (++f->dpos >= MN_DLY_FRAMES)
@@ -304,7 +312,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
             } else {
                 float ri, sl = 0.0f, srr = 0.0f;
                 f->dl[f->dpos] = to16(0.5f * (L + R));   /* PRE im Speicher des Delays (das ruht derweil) */
-                ri = dly_read(f->dl, (float)f->dpos - pre - 1.0f) * 0.03f;
+                ri = e->freeze ? 0.0f : dly_read(f->dl, (float)f->dpos - pre - 1.0f) * 0.03f;   /* SPIRALED: FREEZE */
                 if (++f->dpos >= MN_DLY_FRAMES)
                     f->dpos = 0;
                 for (c = 0; c < nc; c++) {

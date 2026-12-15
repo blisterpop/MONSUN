@@ -1,13 +1,13 @@
-# SPIRALED phase 3b: WNDR (M1 LFO WAVE, p46), JITT/SMTH (M1 DEST K4, p89; 64 = off), and the MOD destinations (12 = COL since CV2 went)
+# SPIRALED phase 3b: WNDR (M1 LFO WAVE, p44), JITT/SMTH (M1 DEST K4, p87; 64 = off), and the MOD destinations (12 = COL since CV2 went)
 # (DEST past HPF: 13 M1RT .. 18 M3LV, shown on their own panel)
 wait 2600
-expect p89 64
+expect p87 64
 tap LFO
 wait 30
 expect page 4
 turn K3 10
 wait 30
-expect p46 127
+expect p44 127
 key 7 down 100
 wait 600
 shot m1_wndr.png
@@ -16,11 +16,11 @@ wait 30
 expect page 5
 turn K4 -20
 wait 30
-expect p89 44
+expect p87 44
 shot m1dest_jitt.png
 turn K4 60
 wait 30
-expect p89 104
+expect p87 104
 turn K1 20
 wait 30
 expect dest 18

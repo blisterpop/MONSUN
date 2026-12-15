@@ -39,6 +39,7 @@ void mn_note_on(mn_engine *e, int note, int vel) { ev_push(e, MEV_ON, note & 127
 void mn_note_off(mn_engine *e, int note) { ev_push(e, MEV_OFF, note & 127, 0); }
 void mn_all_off(mn_engine *e) { ev_push(e, MEV_ALLOFF, 0, 0); }
 void mn_midi_clock(mn_engine *e) { ev_push(e, MEV_CLOCK, 0, 0); }
+void mn_freeze(mn_engine *e, int on) { e->freeze = on ? 1 : 0; }
 void mn_hold(mn_engine *e, int on) { ev_push(e, MEV_HOLD, on ? 1 : 0, 0); }
 void mn_bend(mn_engine *e, int v14) { ev_push(e, MEV_BEND, v14 & 127, (v14 >> 7) & 127); }
 

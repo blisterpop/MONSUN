@@ -5,32 +5,32 @@ wait 30
 expect page 19
 turn K4 20
 wait 30
-expect p92 124
+expect p90 124
 shot color_ladd.png
 key 7 down 100
 wait 400
 key 7 up
 turn K4 -40
 wait 30
-expect p92 4
+expect p90 4
 shot color_ladd_left.png
 turn ALGO 1
 wait 60
-expect p83 42
+expect p81 42
 turn K4 10
 wait 30
-expect p92 4
+expect p90 4
 shot color_ms_bite.png
 turn ALGO 1
 wait 60
-expect p83 85
+expect p81 85
 shot color_vari.png
 turn ALGO 1
 wait 60
-expect p83 127
+expect p81 127
 midi B0 75 7F
 wait 30
-expect p92 127
+expect p90 127
 shot color_diode.png
 
 # COL: the 13th destination (after HPF; CV2 is gone), here from M1 (an LFO) at -10 steps

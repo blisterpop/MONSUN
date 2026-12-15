@@ -1,18 +1,18 @@
-# the knobs' speed (SPIRAL: K1 on PANEL is BLEND, p79): HOME fast, SEL and ENV a little faster, the rest fine
+# the knobs' speed (SPIRAL: K1 on PANEL is BLEND, p77): HOME fast, SEL and ENV a little faster, the rest fine
 wait 2600
-expect p79 75
+expect p77 75
 turn K1 6
 wait 30
-expect p79 105
+expect p77 105
 tap SEL
 turn K2 4
 wait 30
-expect p3 74
+expect p1 74
 tap ENV
 turn K2 4
 wait 30
-expect p8 74
+expect p6 74
 tap FX
 turn K2 4
 wait 30
-expect p27 54
+expect p25 54
