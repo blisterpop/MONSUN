@@ -3,7 +3,10 @@ wait 2600
 turn PRESET -3
 wait 100
 expect slot 13
+expect page 19
+shot p_char.png
 tap HOME
+expect page 0
 shot p_main.png
 tap ENV
 shot p_fenv.png
@@ -42,6 +45,8 @@ tap GLO
 shot p_glo2.png
 tap HOME
 tap HOME
+tap HOME
+expect page 18
 shot p_main2.png
 tap SAVE
 turn PRESET 2

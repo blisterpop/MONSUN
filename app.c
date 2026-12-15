@@ -5,7 +5,7 @@
  *
  * Bedienung (wie das Panel des Typhon, auf die Knöpfe des FM-1 verteilt)
  *   K1..K4     die vier Regler der Seite
- *   HOME       PANEL (SPIRAL): BLEND, JUICE, SPIN, WARP; nochmal: PANEL 2: FILTER TIME, AMP TIME, VCO LVL
+ *   HOME       CHARACTER (the filter's knobs), SPIRAL (BLEND, JUICE, SPIN, WARP), SPIRAL 2 (EG TIMES, VCO LVL)
  *   SEL        FILTER: CUTOFF, RESON, EG LEVEL, HP CUT
  *   ENV        FILTER EG (A D S R), nochmal: AMP EG
  *   LFO        M1, M1 ZIELE (+ STEP RATE), M2, M2 ZIELE, M3, M3 ZIELE (nacheinander)
@@ -13,10 +13,10 @@
  *   FX         FX1, FX2, FX3, FX+ (nacheinander)
  *   GLO        TEMPO, VEL>CUT, VEL>VCA, DELAY SYNC; nochmal: die globalen Einstellungen
  *   SELECT     CUTOFF (immer)         ALGORITHM   (frei)         PRESET   die 16 Plätze
- *   PLAY       (frei)                 REC   1 s halten: das Werks-Preset
+ *   PLAY       FREEZE (short: while held; 0.5 s: latched)   SEQ   TAP TEMPO   REC   1 s halten: das Werks-Preset
  *   SAVE       speichern: PRESET wählt den Platz, SAVE nochmal speichert
  *   OCT- OCT+  die Oktave der Tasten
- *   Tasten     spielen (mit Anschlag)   (SPIRAL: no sequencer; SEQ, PLAY and ARP are free) */
+ *   Tasten     spielen (mit Anschlag)   (SPIRAL: no sequencer; ARP is HOLD) */
 #include "fastmath.h"
 #include "spiral_core.h"
 
@@ -133,11 +133,11 @@ static void e_alloff(void)
 /* ------------------------------------------------------------------ Seiten --- */
 enum { PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M1D, PG_M2, PG_M2D, PG_M3, PG_M3D, PG_SET1, PG_SET2,
        PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, PG_FCHAR, PG_E1D, PG_E2D, PG_FILT2, NPAGES };
-/* PG_MAIN2: SPIRAL's PANEL 2; PG_FCHAR: SPIRALED's FILTER CHARACTER page (SEQ); PG_E1D/PG_E2D: SPIRALED's EG1/EG2 DEST */
-static const char *const PAGE_NAME[NPAGES] = {"PANEL", "FILTER", "EG1 (FILT)", "EG2 (AMP)", "M1", "M1 DEST", "M2",
+/* HOME: PG_FCHAR (CHARACTER, by the filter; the first page), PG_MAIN (SPIRAL), PG_MAIN2 (SPIRAL 2); PG_E1D/PG_E2D: SPIRALED's EG1/EG2 DEST */
+static const char *const PAGE_NAME[NPAGES] = {"SPIRAL", "FILTER", "EG1 (FILT)", "EG2 (AMP)", "M1", "M1 DEST", "M2",
                                               "M2 DEST", "M3", "M3 DEST", "SET", "SET 2", "FX1 DIST", "FX2 ENHANCE",
                                               "FX3 REFLECT", "FX MORE", "GLOBAL", "SETTINGS",
-                                              "PANEL 2", "CHARACTER", "EG1 (FILT) DEST", "EG2 (AMP) DEST",
+                                              "SPIRAL 2", "CHARACTER", "EG1 (FILT) DEST", "EG2 (AMP) DEST",
                                               "FILTER 2"};
 
 enum { K_NONE, K_PARAM, K_LVL, K_DEST, K_MSEL, K_MVAL, K_TEMPO, K_BEND, K_MCH,
@@ -150,7 +150,7 @@ static const kdef PAGE_K[NPAGES][4] = {
     {{K_PARAM, P_FA}, {K_PARAM, P_FD}, {K_PARAM, P_FS}, {K_PARAM, P_FR}},
     {{K_PARAM, P_AA}, {K_PARAM, P_AD}, {K_PARAM, P_AS}, {K_PARAM, P_AR}},
     {{0}}, {{0}}, {{0}}, {{0}}, {{0}}, {{0}},          /* die Modulatoren: nach ihrem Modus (kdef_of) */
-    {{K_PARAM, P_GLIDE}, {K_PARAM, P_SUB}, {K_PARAM, P_TRACK}, {K_PARAM, P_FFM}},   /* SPIRALED: VCO LVL only on PANEL 2; K2 SUB */
+    {{K_PARAM, P_GLIDE}, {K_PARAM, P_SUB}, {K_PARAM, P_TRACK}, {K_PARAM, P_FFM}},   /* SPIRALED: VCO LVL only on SPIRAL 2; K2 SUB */
     {{K_PARAM, P_VCALVL}, {K_PARAM, P_LEGATO}, {K_PARAM, P_GMODE}, {K_NONE, 0}},   /* SPIRALED: HP RES on FILTER 2 */
     {{K_PARAM, P_X1TYPE}, {K_PARAM, P_X1GAIN}, {K_PARAM, P_X1LVL}, {K_PARAM, P_X1MIX}},
     {{K_PARAM, P_X2TYPE}, {K_PARAM, P_X2DEPTH}, {K_PARAM, P_X2SPD}, {K_PARAM, P_X2MIX}},
@@ -158,7 +158,7 @@ static const kdef PAGE_K[NPAGES][4] = {
     {{K_PARAM, P_X2WIDTH}, {K_PARAM, P_X2FEED}, {K_PARAM, P_X3FEED}, {K_PARAM, P_X3DAMP}},
     {{K_TEMPO, 0}, {K_PARAM, P_VELCUT}, {K_PARAM, P_VELVCA}, {K_PARAM, P_X3SYNC}},
     {{K_BEND, 0}, {K_MCH, 0}, {K_TOUCH, 0}, {K_NONE, 0}},
-    {{K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}, {K_PARAM, P_VCOLVL}, {K_NONE, 0}},   /* SPIRAL: PANEL 2 (SPIRALED: the switcher on FILTER 2) */
+    {{K_PARAM, P_FTIME}, {K_PARAM, P_ATIME}, {K_PARAM, P_VCOLVL}, {K_NONE, 0}},   /* SPIRAL 2 (SPIRALED: the switcher on FILTER 2) */
     {{0}},                               /* SPIRALED: FILTER CHARACTER, by the filter type (kdef_of) */
     {{K_DEST, MN_SRC_EG1}, {K_LVL, MN_SRC_EG1}, {K_PARAM, P_E1LOOP}, {K_PARAM, P_E1VEL}},           /* SPIRALED: EG1 (FILT) DEST */
     {{K_DEST, MN_SRC_EG1 + 1}, {K_LVL, MN_SRC_EG1 + 1}, {K_PARAM, P_E2LOOP}, {K_PARAM, P_E2VEL}},   /* SPIRALED: EG2 (AMP) DEST */
@@ -174,9 +174,9 @@ static struct {
     uint32_t big_until;
     uint32_t knob_at[4], enc_at[NE];
     uint32_t keys, btn;
-    uint8_t page, redraw, back;          /* back: where SEQ returns to from FILTER CHARACTER */
+    uint8_t page, redraw;
     uint8_t hold;                        /* SPIRALED: HOLD (ARP) */
-    uint8_t freeze, ntap;                /* SPIRALED: PLAY: FREEZE while held, taps for TEMPO */
+    uint8_t freeze, ntap;                /* SPIRALED: PLAY: FREEZE (held, or latched); SEQ: taps for TEMPO */
     uint32_t play_t, tap_t[4];
     uint8_t intro;                       /* die Eröffnung läuft */
     uint32_t intro_at, frame;
@@ -710,7 +710,7 @@ static void page_set(int pg)
 #define CQ 32
 static volatile uint32_t cq[CQ], cq_w, cq_r;
 static const uint8_t CC_PAGES[] = {PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M2, PG_M3, PG_SET1, PG_SET2,
-                                   PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_MAIN2,    /* PANEL 2: CC 110-113 */
+                                   PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_MAIN2,    /* SPIRAL 2: CC 110-113 */
                                    PG_FCHAR};   /* SPIRALED: FILTER CHARACTER: CC 114-117 (what each means: kdef_of) */
 #define NCC_PAGES (int)(sizeof CC_PAGES)
 static int cc_slot(uint32_t n)           /* page-in-the-list * 4 + knob of a CC, or -1 */
@@ -838,6 +838,12 @@ static void keys_input(uint32_t keys)
     }
 }
 
+static void freeze_set(int on)           /* SPIRALED */
+{
+    ui.freeze = on ? 1 : 0;
+    mn_freeze(&eng, ui.freeze);
+}
+
 static void button(uint32_t i)
 {
     if (ui.saving && i != B_SAVE) {      /* SAVE abgebrochen */
@@ -846,7 +852,9 @@ static void button(uint32_t i)
         return;
     }
     switch (i) {
-    case B_HOME: page_set(ui.page == PG_MAIN ? PG_MAIN2 : PG_MAIN); break;   /* PANEL, PANEL 2 (SPIRAL) */
+    case B_HOME:                         /* SPIRALED: CHARACTER, SPIRAL, SPIRAL 2 */
+        page_set(ui.page == PG_FCHAR ? PG_MAIN : ui.page == PG_MAIN ? PG_MAIN2 : PG_FCHAR);
+        break;
     case B_SEL: page_set(ui.page == PG_FILTER ? PG_FILT2 : PG_FILTER); break;   /* SPIRALED: FILTER, FILTER 2 */
     case B_ENV:                          /* SPIRALED: EG1 (FILT), its DEST, EG2 (AMP), its DEST */
         page_set(ui.page == PG_FENV ? PG_E1D : ui.page == PG_E1D ? PG_AENV : ui.page == PG_AENV ? PG_E2D : PG_FENV);
@@ -855,14 +863,6 @@ static void button(uint32_t i)
     case B_EDIT: page_set(ui.page == PG_SET1 ? PG_SET2 : PG_SET1); break;
     case B_FX: page_set(ui.page >= PG_FX1 && ui.page < PG_FXP ? ui.page + 1 : PG_FX1); break;
     case B_GLO: page_set(ui.page == PG_GLO1 ? PG_GLO2 : PG_GLO1); break;
-    case B_SEQ:                          /* SPIRALED: FILTER CHARACTER, and back */
-        if (ui.page == PG_FCHAR)
-            page_set(ui.back);
-        else {
-            ui.back = ui.page;
-            page_set(PG_FCHAR);
-        }
-        break;
     case B_ARP: {                        /* SPIRALED: HOLD (latch), lit while on; not saved */
         uint32_t f;
         ui.hold = !ui.hold;
@@ -872,9 +872,14 @@ static void button(uint32_t i)
         app_say("HOLD", ui.hold ? "ON" : "OFF");
         break;
     }
-    case B_PLAY: {                       /* SPIRALED: hold = FREEZE (from 200 ms on), 3+ quick taps = TAP TEMPO */
+    case B_PLAY:                         /* SPIRALED: FREEZE at once; let go within 0.5 s: off, later: latched
+                                          * (held_buttons); latched: a press lets it go */
+        freeze_set(!ui.freeze);
+        ui.play_t = ui.freeze ? plat_ms() : 0;
+        app_say("FREEZE", ui.freeze ? "" : "OFF");
+        break;
+    case B_SEQ: {                        /* SPIRALED: 3+ quick taps = TAP TEMPO */
         uint32_t now = plat_ms();
-        ui.play_t = now;
         if (ui.ntap && now - ui.tap_t[(ui.ntap - 1) & 3u] > 1500u)
             ui.ntap = 0;                 /* too slow: a new count */
         ui.tap_t[ui.ntap & 3u] = now;
@@ -894,7 +899,7 @@ static void button(uint32_t i)
         }
         break;
     }
-    case B_REC: ui.rec_t = plat_ms(); break;   /* 1 s halten: das Werks-Preset (SPIRALED: PLAY is free) */
+    case B_REC: ui.rec_t = plat_ms(); break;   /* 1 s halten: das Werks-Preset */
     case B_SAVE:
         if (!ui.saving) {
             ui.saving = 1;
@@ -924,15 +929,13 @@ static void button(uint32_t i)
 
 static void held_buttons(uint32_t btn)
 {
-    if (ui.play_t) {                     /* SPIRALED: FREEZE while PLAY is held (after 200 ms: taps don't freeze) */
-        int want = (btn >> B_PLAY & 1u) && plat_ms() - ui.play_t >= 200u;
-        if (!(btn >> B_PLAY & 1u))
+    if (ui.play_t) {                     /* SPIRALED: FREEZE: short = only while PLAY is down, 0.5 s = latched */
+        if (!(btn >> B_PLAY & 1u)) {
             ui.play_t = 0;
-        if (want != ui.freeze) {
-            ui.freeze = (uint8_t)want;
-            mn_freeze(&eng, want);
-            if (want)
-                app_say("FREEZE", "");
+            freeze_set(0);
+        } else if (plat_ms() - ui.play_t >= 500u) {
+            ui.play_t = 0;               /* stays on; the next press turns it off */
+            app_say("FREEZE", "LATCHED");
         }
     }
     if (ui.rec_t) {
@@ -995,7 +998,7 @@ void app_input_only(void) { input(); }
 static void lights(void)
 {
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_SEL, B_ENV, B_ENV, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO, B_LFO,
-                                             B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_HOME, B_SEQ, B_ENV,
+                                             B_EDIT, B_EDIT, B_FX, B_FX, B_FX, B_FX, B_GLO, B_GLO, B_HOME, B_HOME, B_ENV,
                                              B_ENV, B_SEL};
     uint32_t btn = 1u << PAGE_BTN[ui.page], dimb, lit = 0, k;
     if (ui.saving && (plat_ms() / 250u) & 1u)
@@ -1178,8 +1181,8 @@ static void draw_knob(int k, int32_t cx, int32_t y, uint32_t now)
 /* ---- die Seitengruppen: kleine Leuchtpunkte, wo man in der Gruppe ist ---- */
 static void group_of(int pg, int *i, int *n)
 {
-    static const uint8_t G0[NPAGES] = {0, 0, 0, 2, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 1, 0, 1, 3, 1};
-    static const uint8_t GN[NPAGES] = {2, 2, 4, 4, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 2, 1, 4, 4, 2};
+    static const uint8_t G0[NPAGES] = {1, 0, 0, 2, 0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3, 0, 1, 2, 0, 1, 3, 1};
+    static const uint8_t GN[NPAGES] = {3, 2, 4, 4, 6, 6, 6, 6, 6, 6, 2, 2, 4, 4, 4, 4, 2, 2, 3, 3, 4, 4, 2};
     *i = G0[pg];
     *n = GN[pg];
 }
@@ -1274,7 +1277,7 @@ static void oled_scope(void)             /* PANEL: das echte Ausgangssignal, auf
             py = y;
         }
     }
-    oled_title("SPIRAL", ui.page == PG_MAIN2 ? "PANEL 2" : "");
+    oled_title("SPIRAL", "");
 }
 
 static void oled_filter(void)            /* die Filterkurve, wie sie gerade wirklich steht (Hüllkurve, Modulatoren, Tasten):
@@ -1789,6 +1792,7 @@ static float fx_rev[MN_REV_FLOATS] __attribute__((section(".pool")));
 void app_init(void)
 {
     int i;
+    ui.page = PG_FCHAR;                  /* SPIRALED: HOME's first page */
     bank_load(0);
     bank_load(1);
     settings_load();

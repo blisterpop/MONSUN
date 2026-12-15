@@ -32,8 +32,8 @@ clipped Spiral drives the filter.
 
 ## The filters
 
-**ALGORITHM** picks the filter, on any page (its name shows big); so does FILTER, K1 on the FILTER page (CC 113). **SEQ** opens
-the **CHARACTER** page, whose knobs follow the filter; SEQ again goes back. All four run at twice the sample rate and
+**ALGORITHM** picks the filter, on any page (its name shows big); so does FILTER, K1 on the FILTER page (CC 113). **HOME** opens
+the **CHARACTER** page, whose knobs follow the filter (the page it starts on). All four run at twice the sample rate and
 track the keys; CUTOFF, RESON, the filter EG and the modulators work the same on each. The three new ones were written
 for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay feedback); no code was copied.
 
@@ -54,7 +54,7 @@ switched off). The screen shows what 4 kHz gets. Not on MS, where K4 is BITE. Th
 ## Envelopes and the rest
 
 Two ADSRs: **EG1 (FILT)** moves the cutoff (by EG LEVEL) and **EG2 (AMP)** opens and closes the volume; **EG1 TIME**
-and **EG2 TIME** (PANEL 2) scale a whole envelope, up to 10 times slower or 6 times faster. Each also has its own
+and **EG2 TIME** (SPIRAL 2) scale a whole envelope, up to 10 times slower or 6 times faster. Each also has its own
 **DEST** page (ENV steps through EG1, EG1 DEST, EG2, EG2 DEST) with a level to each of the 19 destinations, like the
 modulators: EG1 can push BLEND as it sweeps the filter, EG2 can speed up M1 with every note. Glide (always, or AUTO: only legato), legato, VCF FFM,
 velocity to cutoff and level.
@@ -105,9 +105,9 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 
 | Button | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
-| HOME | **PANEL** | BLEND | JUICE | SPIN | WARP |
-| HOME again | **PANEL 2** | EG1 TIME | EG2 TIME | VCO LVL | |
-| SEQ | **CHARACTER** (SEQ again: back) | DRIVE | (by filter) | (by filter) | (by filter) |
+| HOME | **CHARACTER** | DRIVE | (by filter) | (by filter) | (by filter) |
+| HOME again | **SPIRAL** | BLEND | JUICE | SPIN | WARP |
+| HOME a third time | **SPIRAL 2** | EG1 TIME | EG2 TIME | VCO LVL | |
 | SEL | **FILTER** | FILTER (LADD, MS, VARI, DIODE) | CUTOFF | RESON | EG LEVEL |
 | SEL again | **FILTER 2** | HP CUT | HP RES | | |
 | ENV | **EG1 (FILT)**, **EG2 (AMP)** | ATTACK | DECAY | SUSTAIN | RELEASE |
@@ -129,9 +129,9 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | REC | Held 1 s: the factory preset |
 | OCT- / OCT+ | The keys' octave |
 | ALGORITHM | The filter: LADD, MS, VARI, DIODE, on every page |
-| SEQ | The filter's CHARACTER page, and back |
+| SEQ | **TAP TEMPO**: tap 3+ times |
 | ARP | **HOLD** (latch): lit while on. Let go of the keys and the note keeps sounding; the next key you play starts afresh. Turning HOLD off lets the note go. Works for MIDI notes too. Not saved with the patch. |
-| PLAY | Hold: **FREEZE** (from 0.2 s; lit): FX3's delay or reverb keeps what it has and takes nothing new, play over it; let go to release. Tap 3+ times: **TAP TEMPO** |
+| PLAY | **FREEZE** (lit): FX3's delay or reverb keeps what it has and takes nothing new, play over it. Short press: only while it is down. Held 0.5 s: latched, let go and it stays; the next press ends it |
 
 The sound you are working on saves itself once no note is sounding; the slots only with SAVE. The 16 factory presets
 are still MONSUN's (MONSUN, DARKSUB, ACIDRN, ...), played through Spiral; SPIRALED's own come later.
@@ -143,7 +143,7 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 
 | page | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
-| PANEL | 20 | 21 | 22 | 23 |
+| SPIRAL | 20 | 21 | 22 | 23 |
 | FILTER (old CCs kept) | 24 CUTOFF | 25 RESON | 26 EG LEVEL | 27 HP CUT (on FILTER 2) |
 | EG1 (FILT) | 28 | 29 | 30 | 31 |
 | EG2 (AMP) | 32 | 33 | 34 | 35 |
@@ -156,7 +156,7 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | FX2 ENHANCE | 60 | 61 | 62 | 63 |
 | FX3 REFLECT | 102 | 103 | 104 | 105 |
 | FX MORE | 106 | 107 | 108 | 109 |
-| PANEL 2 | 110 | 111 | 112 | 113 (FILTER, the switcher on the FILTER page) |
+| SPIRAL 2 | 110 | 111 | 112 | 113 (FILTER, the switcher on the FILTER page) |
 | CHARACTER | 114 (DRIVE) | 115 | 116 | 117 |
 
 CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS, COLOR; MS HP CUT, HP RES, BITE;
