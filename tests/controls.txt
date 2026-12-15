@@ -54,10 +54,12 @@ shot ctl_diode.png
 tap SEQ
 wait 420
 tap SEQ
+shot ctl_tap2.png
 wait 420
 tap SEQ
 wait 100
 expect bpm 120
+shot ctl_tempo.png
 expect freeze 0
 # PLAY: FREEZE at once; let go before 0.5 s: off
 press PLAY

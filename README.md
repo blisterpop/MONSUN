@@ -129,7 +129,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | REC | Held 1 s: the factory preset |
 | OCT- / OCT+ | The keys' octave |
 | ALGORITHM | The filter: LADD, MS, VARI, DIODE, on every page |
-| SEQ | **TAP TEMPO**: tap 3+ times |
+| SEQ | **TAP TEMPO**: tap 3+ times; the screen counts the taps (TAP 1, TAP 2), then shows the TEMPO |
 | ARP | **HOLD** (latch): lit while on. Let go of the keys and the note keeps sounding; the next key you play starts afresh. Turning HOLD off lets the note go. Works for MIDI notes too. Not saved with the patch. |
 | PLAY | **FREEZE** (lit): FX3's delay or reverb keeps what it has and takes nothing new, play over it. Short press: only while it is down. Held 0.5 s: latched, let go and it stays; the next press ends it |
 

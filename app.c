@@ -176,8 +176,8 @@ static struct {
     uint32_t keys, btn;
     uint8_t page, redraw;
     uint8_t hold;                        /* SPIRALED: HOLD (ARP) */
-    uint8_t freeze, ntap;                /* SPIRALED: PLAY: FREEZE (held, or latched); SEQ: taps for TEMPO */
-    uint32_t play_t, tap_t[4];
+    uint8_t freeze, ntap;                /* SPIRALED: the FREEZE last shown (FZ_*); SEQ: taps for TEMPO */
+    uint32_t tap_r, tap_t[4];
     uint8_t intro;                       /* die Eröffnung läuft */
     uint32_t intro_at, frame;
     int32_t peak_drawn;
@@ -838,10 +838,70 @@ static void keys_input(uint32_t keys)
     }
 }
 
-static void freeze_set(int on)           /* SPIRALED */
+/* SPIRALED: SEQ (taps) and PLAY (FREEZE) are read in the audio interrupt, every block: the main loop looks at the
+ * buttons only between two drawings, and a quick click could come and go in one (a slow emulator's above all) */
+enum { FZ_OFF, FZ_HELD, FZ_LATCHED };
+static volatile uint32_t tap_at[8], tap_w;
+static volatile uint8_t fz;
+static void fast_buttons(void)
 {
-    ui.freeze = on ? 1 : 0;
-    mn_freeze(&eng, ui.freeze);
+    static uint32_t was, play_t;
+    uint32_t b = plat_buttons(), down = b & ~was, now = plat_ms();
+    was = b;
+    if (ui.intro || ui.saving)           /* a press ends the intro / cancels SAVE, and nothing else */
+        down = 0;
+    if (down >> B_SEQ & 1u) {
+        tap_at[tap_w & 7u] = now;
+        tap_w++;
+    }
+    if (down >> B_PLAY & 1u) {           /* FREEZE at once; latched: a press lets it go */
+        fz = fz == FZ_OFF ? FZ_HELD : FZ_OFF;
+        play_t = now;
+    } else if (fz == FZ_HELD) {          /* let go within 0.5 s: off; later: latched */
+        if (now - play_t >= 500u)
+            fz = FZ_LATCHED;
+        else if (!(b >> B_PLAY & 1u))
+            fz = FZ_OFF;
+    }
+    if (eng.freeze != (fz != FZ_OFF))
+        mn_freeze(&eng, fz != FZ_OFF);
+}
+
+static void tap_tempo(uint32_t now)      /* 3+ taps on SEQ: the tempo of the last up to 4; every tap shows */
+{
+    char t[8] = "";
+    if (ui.ntap && now - ui.tap_t[(ui.ntap - 1) & 3u] > 1500u)
+        ui.ntap = 0;                     /* too slow: a new count */
+    ui.tap_t[ui.ntap & 3u] = now;
+    if (++ui.ntap >= 8)
+        ui.ntap = 4;                     /* (the same place in the ring) */
+    if (ui.ntap >= 3) {
+        int n = ui.ntap > 4 ? 4 : ui.ntap, bpm;
+        uint32_t span = now - ui.tap_t[(ui.ntap - (uint32_t)n) & 3u];
+        bpm = (int)((60000u * (uint32_t)(n - 1) + span / 2u) / (span ? span : 1u));
+        if (bpm >= 30 && bpm <= 300) {
+            edit.bpm = (uint16_t)bpm;
+            edited();
+            int_text(bpm, t);
+            app_say("TEMPO", t);
+        } else
+            app_say("TAP", "TOO FAST");
+    } else {
+        int_text(ui.ntap, t);
+        app_say("TAP", t);
+    }
+}
+
+static void fast_shown(void)             /* what fast_buttons saw: the tempo, the messages */
+{
+    uint8_t f = fz;
+    while (ui.tap_r != tap_w)
+        tap_tempo(tap_at[ui.tap_r++ & 7u]);
+    if (f != ui.freeze) {
+        if (f != FZ_OFF || ui.freeze == FZ_LATCHED)
+            app_say("FREEZE", f == FZ_LATCHED ? "LATCHED" : f == FZ_HELD ? "" : "OFF");
+        ui.freeze = f;
+    }
 }
 
 static void button(uint32_t i)
@@ -872,33 +932,8 @@ static void button(uint32_t i)
         app_say("HOLD", ui.hold ? "ON" : "OFF");
         break;
     }
-    case B_PLAY:                         /* SPIRALED: FREEZE at once; let go within 0.5 s: off, later: latched
-                                          * (held_buttons); latched: a press lets it go */
-        freeze_set(!ui.freeze);
-        ui.play_t = ui.freeze ? plat_ms() : 0;
-        app_say("FREEZE", ui.freeze ? "" : "OFF");
-        break;
-    case B_SEQ: {                        /* SPIRALED: 3+ quick taps = TAP TEMPO */
-        uint32_t now = plat_ms();
-        if (ui.ntap && now - ui.tap_t[(ui.ntap - 1) & 3u] > 1500u)
-            ui.ntap = 0;                 /* too slow: a new count */
-        ui.tap_t[ui.ntap & 3u] = now;
-        ui.ntap++;
-        if (ui.ntap >= 3) {
-            int n = ui.ntap > 4 ? 4 : ui.ntap, bpm;
-            uint32_t span = now - ui.tap_t[(ui.ntap - (uint32_t)n) & 3u];
-            bpm = (int)((60000u * (uint32_t)(n - 1) + span / 2u) / (span ? span : 1u));
-            if (bpm >= 30 && bpm <= 300) {
-                char t[8];
-                edit.bpm = (uint16_t)bpm;
-                edited();
-                t[0] = 0;
-                int_text(bpm, t);
-                app_say("TEMPO", t);
-            }
-        }
-        break;
-    }
+    case B_PLAY:
+    case B_SEQ: break;                   /* SPIRALED: FREEZE, TAP TEMPO: fast_buttons */
     case B_REC: ui.rec_t = plat_ms(); break;   /* 1 s halten: das Werks-Preset */
     case B_SAVE:
         if (!ui.saving) {
@@ -929,15 +964,6 @@ static void button(uint32_t i)
 
 static void held_buttons(uint32_t btn)
 {
-    if (ui.play_t) {                     /* SPIRALED: FREEZE: short = only while PLAY is down, 0.5 s = latched */
-        if (!(btn >> B_PLAY & 1u)) {
-            ui.play_t = 0;
-            freeze_set(0);
-        } else if (plat_ms() - ui.play_t >= 500u) {
-            ui.play_t = 0;               /* stays on; the next press turns it off */
-            app_say("FREEZE", "LATCHED");
-        }
-    }
     if (ui.rec_t) {
         if (!(btn >> B_REC & 1u))
             ui.rec_t = 0;
@@ -959,6 +985,7 @@ static void input(void)
         if ((btn >> i & 1u) && !(ui.btn >> i & 1u))
             button(i);
     held_buttons(btn);
+    fast_shown();
     for (i = 0; i < 4u; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0)
             knob_turn((int)i, e);
@@ -1839,6 +1866,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     if (n > 256u)
         n = 256u;
     midi_in();
+    fast_buttons();
     mn_render(&eng, bl, br, (int)n);
     {
         uint32_t w = scope_w;
