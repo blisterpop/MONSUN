@@ -13,11 +13,11 @@ const char *const MN_X1_NAME[MN_NX1] = {"HARD CLIP", "FOLDBACK", "S-CURVE", "TRI
 const char *const MN_X2_NAME[MN_NX2] = {"CHORUS", "ENSEMBLE", "FLANGER"};
 const char *const MN_X3_NAME[MN_NX3] = {"DELAY", "PING PONG", "LARGE REV", "SOFT REV"};
 const char *const MN_FT_NAME[MN_NFT] = {"LADD", "MS", "VARI", "DIODE"};   /* SPIRALED (names: Jimmy, 13 Dec 2026) */
-const char *const MN_DEST_NAME[MN_NDEST] = {"CV", "CV1", "WAV", "CUT", "VCA", "FX1", "FFM", "FX2", "FX3",
+const char *const MN_DEST_NAME[MN_NDEST] = {"CV", "CV1", "WAV", "CUT", "VCA", "DIRT", "FFM", "MOD", "TIME",   /* (the effects' MIX) */
                                             "RES", "EGL", "HPF", "COL", "DRFT", "M1RT", "M2RT", "M3RT", "M1LV", "M2LV", "M3LV"};
 const char *const MN_DEST_LONG[MN_NDEST] = {"PITCH", "VCO 1 PITCH", "WAVE", "CUTOFF", "VCA",
-                                            "FX1 MIX", "FILTER FM", "FX2 MIX", "FX3 MIX", "RESONANCE",
-                                            "EG LEVEL", "HIGH PASS", "COLOR", "FX3 DRIFT", "M1 RATE", "M2 RATE", "M3 RATE",
+                                            "DIRT MIX", "FILTER FM", "MOD MIX", "TIME MIX", "RESONANCE",
+                                            "EG LEVEL", "HIGH PASS", "COLOR", "TIME DRIFT", "M1 RATE", "M2 RATE", "M3 RATE",
                                             "M1 LEVEL", "M2 LEVEL", "M3 LEVEL"};
 const char *const MN_DIV_NAME[MN_NDIV] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/4T",
                                           "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64", "1/128"};
@@ -64,23 +64,23 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"Velocity > VCA", "VEL>VCA", 60, MK_UNI, 0, 0},
     {"High Pass Cutoff", "HP CUT", 0, MK_UNI, 0, 0},
     {"High Pass Resonance", "HP RES", 20, MK_UNI, 0, 0},
-    {"FX1 Type", "TYPE", 2, MK_LIST, MN_NX1, MN_X1_NAME},
-    {"FX1 Gain", "GAIN", 40, MK_UNI, 0, 0},
-    {"FX1 Level", "LVL", 100, MK_UNI, 0, 0},
-    {"FX1 Mix", "MIX", 0, MK_UNI, 0, 0},
-    {"FX2 Type", "TYPE", 0, MK_LIST, MN_NX2, MN_X2_NAME},
-    {"FX2 Depth", "DEPTH", 60, MK_UNI, 0, 0},
-    {"FX2 Speed", "SPD", 30, MK_UNI, 0, 0},
-    {"FX2 Width", "WIDTH", 127, MK_UNI, 0, 0},
-    {"FX2 Feedback", "FEED", 64, MK_BIP, 0, 0},
-    {"FX2 Mix", "MIX", 0, MK_UNI, 0, 0},
-    {"FX3 Type", "TYPE", 1, MK_LIST, MN_NX3, MN_X3_NAME},
-    {"FX3 Parameter 1", "TIME", 60, MK_UNI, 0, 0},
-    {"FX3 Parameter 2", "TIME R", 64, MK_UNI, 0, 0},
-    {"FX3 Feedback", "FEED", 50, MK_UNI, 0, 0},
-    {"FX3 Damp", "DAMP", 64, MK_BIP, 0, 0},
-    {"FX3 Mix", "MIX", 0, MK_UNI, 0, 0},
-    {"FX3 Sync", "SYNC", 127, MK_SW, 2, SW_SYNC3},
+    {"Dirt Type", "TYPE", 2, MK_LIST, MN_NX1, MN_X1_NAME},
+    {"Dirt Gain", "GAIN", 40, MK_UNI, 0, 0},
+    {"Dirt Level", "LVL", 100, MK_UNI, 0, 0},
+    {"Dirt Mix", "MIX", 0, MK_UNI, 0, 0},
+    {"Mod Type", "TYPE", 0, MK_LIST, MN_NX2, MN_X2_NAME},
+    {"Mod Depth", "DEPTH", 60, MK_UNI, 0, 0},
+    {"Mod Speed", "SPD", 30, MK_UNI, 0, 0},
+    {"Mod Width", "WIDTH", 127, MK_UNI, 0, 0},
+    {"Mod Feedback", "FEED", 64, MK_BIP, 0, 0},
+    {"Mod Mix", "MIX", 0, MK_UNI, 0, 0},
+    {"Time Type", "TYPE", 1, MK_LIST, MN_NX3, MN_X3_NAME},
+    {"Time Parameter 1", "TIME", 60, MK_UNI, 0, 0},
+    {"Time Parameter 2", "TIME R", 64, MK_UNI, 0, 0},
+    {"Time Feedback", "FEED", 50, MK_UNI, 0, 0},
+    {"Time Damp", "DAMP", 64, MK_BIP, 0, 0},
+    {"Time Mix", "MIX", 0, MK_UNI, 0, 0},
+    {"Time Sync", "SYNC", 127, MK_SW, 2, SW_SYNC3},
     MOD_PARAMS("1"), MOD_PARAMS("2"), MOD_PARAMS("3"),
     /* SPIRAL: defaults = Jimmy's saved knobs in Spiral-A.als (Blend 0.59, Spin 685 Hz, Warp 70.9 Hz -> 71.3 Hz, the nearest
      * step on the 4 .. 100 Hz knob); JUICE 0.25 (Jimmy, phase 3a; Spiral-A's 2.87 is outside the new range) */
@@ -109,6 +109,7 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"EG2 Velocity", "VEL", 0, MK_UNI, 0, 0},
     {"Diode Asym", "ASYM", 0, MK_UNI, 0, 0},
     {"MS-20 Width", "WIDTH", 0, MK_UNI, 0, 0},
+    {"Time Drift", "DRFT", 0, MK_UNI, 0, 0}
 };
 
 /* ------------------------------------------------------------- Umrechnungen --- */
@@ -172,3 +173,5 @@ float mn_juice(int v) { return (float)v * (0.75f / 127.0f); }
 float mn_drive(int v) { return mn_exp2(((float)v - 64.0f) * (2.5f / 64.0f)); }
 /* BASS 0..127 -> how much of the low end lost to resonance is given back (64 = MONSUN's 0.12; 127 ~ all of it) */
 float mn_bassf(int v) { return 0.12f * mn_exp2(((float)v - 64.0f) * (3.0f / 64.0f)); }
+/* SPIRALED: PING PONG's DRFT: fine at the start, 2 semitones either way at the end */
+float mn_drift_st(int v) { return (float)(v * v) * (2.0f / (127.0f * 127.0f)); }

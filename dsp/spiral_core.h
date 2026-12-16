@@ -53,6 +53,8 @@ enum {
     P_SUB, P_E1LOOP, P_E2LOOP, P_E1VEL, P_E2VEL, P_FASYM,
     /* SPIRALED: MS WIDTH: 0 off, else its high pass follows CUTOFF from 5 octaves below up to it */
     P_FWIDTH,
+    /* SPIRALED: PING PONG's DRFT knob */
+    P_X3DRFT,
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -163,6 +165,9 @@ typedef struct {
     /* SPIRALED: DRFT on the reverbs: the tail through a short moving delay (in dr, which rests) */
     int rd_pos, rd_fill;
     float rd_l, rd_r;
+    /* SPIRALED: PING PONG's DRFT knob: a slow wander of its own */
+    float wn_ph, wn_from, wn_to;
+    uint32_t wn_rs;
     int ready;
 } mn_fx;
 
@@ -243,6 +248,7 @@ void mn_hold(mn_engine *e, int on);      /* SPIRALED: latch: released notes keep
 void mn_bend(mn_engine *e, int v14);     /* 0..16383, 8192 Mitte */
 
 float mn_frozen_rate(const mn_engine *e, int side);   /* SPIRALED: the frozen delay's speed by its TIME knob (1 = as caught), 0: none */
+float mn_drift_st(int v);                /* SPIRALED: PING PONG's DRFT knob: how far it wanders, +- semitones (0: off) */
 float mn_bpm(const mn_engine *e);
 float mn_mod_out(const mn_engine *e, int m);   /* für die Anzeige: -1..1 */
 int mn_mod_step(const mn_engine *e, int m);

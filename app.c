@@ -10,7 +10,7 @@
  *   ENV        FILTER EG (A D S R), nochmal: AMP EG
  *   LFO        M1, M1 ZIELE (+ STEP RATE), M2, M2 ZIELE, M3, M3 ZIELE (nacheinander)
  *   EDIT       SET: GLIDE, VCO LVL, VCF TRACK, VCF FFM; nochmal: VCA LVL, LEGATO, GLIDE MODE, HP RES
- *   FX         FX1, FX2, FX3, FX+ (nacheinander)
+ *   FX         DIRT, MOD, TIME (were FX1..FX3), FX MORE (nacheinander)
  *   GLO        TEMPO, VEL>CUT, VEL>VCA, DELAY SYNC; nochmal: die globalen Einstellungen
  *   SELECT     CUTOFF (immer)         ALGORITHM   (frei)         PRESET   die 16 Plätze
  *   PLAY       FREEZE (short: while held; 0.5 s: latched)   SEQ   TAP TEMPO   REC   1 s halten: das Werks-Preset
@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x36525053u            /* "SPR6" (SPIRAL: not MONSUN's settings; was SPR5 before DRFT) */
-#define BANK_MAGIC 0x47525053u           /* "SPRG" (DRFT in; was SPRF) */
+#define SET_MAGIC 0x37525053u            /* "SPR7" (SPIRAL: not MONSUN's settings; was SPR5 before DRFT) */
+#define BANK_MAGIC 0x48525053u           /* "SPRH" (DRFT in; was SPRF) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -135,8 +135,8 @@ enum { PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M1D, PG_M2, PG_M2D, PG_M3
        PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, PG_FCHAR, PG_E1D, PG_E2D, PG_FILT2, NPAGES };
 /* HOME: PG_FCHAR (CHARACTER, by the filter; the first page), PG_MAIN (SPIRAL), PG_MAIN2 (SPIRAL 2); PG_E1D/PG_E2D: SPIRALED's EG1/EG2 DEST */
 static const char *const PAGE_NAME[NPAGES] = {"SPIRAL", "FILTER", "EG1 (FILT)", "EG2 (AMP)", "M1", "M1 DEST", "M2",
-                                              "M2 DEST", "M3", "M3 DEST", "SET", "SET 2", "FX1 DIST", "FX2 ENHANCE",
-                                              "FX3 REFLECT", "FX MORE", "GLOBAL", "SETTINGS",
+                                              "M2 DEST", "M3", "M3 DEST", "SET", "SET 2", "DIRT", "MOD",
+                                              "TIME", "FX MORE", "GLOBAL", "SETTINGS",
                                               "SPIRAL 2", "CHARACTER", "EG1 (FILT) DEST", "EG2 (AMP) DEST",
                                               "FILTER 2"};
 
@@ -333,6 +333,11 @@ static kdef kdef_of(int k)
             d.kind = K_NONE;
         return d;
     }
+    if (ui.page == PG_FX3 && k == 2 && mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]) == X3_PING) {
+        d.kind = K_PARAM;                /* SPIRALED: PING PONG has one TIME: K3 is its DRFT */
+        d.id = P_X3DRFT;
+        return d;
+    }
     if (m < 0)
         return PAGE_K[ui.page][k];
     if ((ui.page - PG_M1) & 1) {         /* die Ziele: DEST, LVL, SYNC, and (SPIRALED) JITT/SMTH; in STEP mode: RATE */
@@ -387,13 +392,13 @@ static const char *knob_label(kdef d)
             return "DLY SYNC";
         if (ui.page == PG_FXP) {             /* FX MORE: welcher Block */
             if (d.id == P_X2WIDTH)
-                return "FX2 WIDTH";
+                return "MOD WIDTH";
             if (d.id == P_X2FEED)
-                return "FX2 FEED";
+                return "MOD FEED";
             if (d.id == P_X3FEED)
-                return "FX3 FEED";
+                return "TIME FEED";
             if (d.id == P_X3DAMP)
-                return "FX3 DAMP";
+                return "TIME DAMP";
         }
         return MN_PARAMS[d.id].label;
     case K_LVL: return "LVL";
@@ -562,6 +567,14 @@ static void val_text(kdef d, char *t)
                 ms_text(mn_glide_ms(v), t);
             return;
         case P_TRACK: int_text(v * 200 / 127, t); text_cat(t, "%"); return;
+        case P_X3DRFT:                   /* SPIRALED: how far it wanders, in cents */
+            if (!v)
+                text_cat(t, "OFF");
+            else {
+                int_text((int32_t)(mn_drift_st(v) * 100.0f + 0.999f), t);
+                text_cat(t, "CT");
+            }
+            return;
         case P_X3P1:
         case P_X3P2: {
             int ty = mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]);
@@ -619,7 +632,13 @@ static void val_text(kdef d, char *t)
         }
         return;
     }
-    case K_DEST: text_cat(t, MN_DEST_NAME[ui.dest[d.id]]); return;
+    case K_DEST: {
+        int dd = ui.dest[d.id];
+        text_cat(t, MN_DEST_NAME[dd]);
+        if (dd == D_FX1 || dd == D_FX2 || dd == D_FX3)   /* SPIRALED: DIRT MIX, MOD MIX, TIME MIX */
+            text_cat(t, " MIX");
+        return;
+    }
     case K_MSEL: int_text(ui.msel[d.id] + 1, t); return;
     case K_MVAL: int_text(v * 100 / 127, t); return;
     case K_TEMPO: int_text(edit.bpm, t); return;
@@ -1527,7 +1546,7 @@ static void oled_mod(int m, int dest_page)
 
 static void oled_fx(void)                /* die Kette FX1 -> FX2 -> FX3: die Blöcke leuchten mit ihrer Mischung */
 {
-    static const char *const T[3] = {"FX1", "FX2", "FX3"};
+    static const char *const T[3] = {"DIRT", "MOD", "TIME"};
     col3 teal = c3(C_TEAL), yel = c3(C_YEL);
     int i;
     for (i = 0; i < 3; i++) {

@@ -1,4 +1,4 @@
-# SPIRALED FX3: FREEZE holds the delays' loop, the TIME knobs are its pitch; DRFT as a destination
+# SPIRALED TIME (was FX3): FREEZE holds the delays' loop, the TIME knobs are its pitch; DRFT as a destination
 wait 2600
 tap FX
 wait 30
@@ -20,13 +20,25 @@ release PLAY
 wait 100
 expect freeze 1
 turn K2 -19
-turn K3 19
 wait 1400
 shot fx3_frozen.png
 tap PLAY
 wait 1300
 expect freeze 0
 shot fx3_after.png
+# PING PONG: K3 is its DRFT (p98), not TIME R; DELAY: K3 is TIME R again
+expect p98 0
+turn K3 30
+wait 100
+expect p98 30
+expect p36 64
+wait 1300
+shot fx3_pingdrft.png
+turn K1 -1
+wait 1300
+shot fx3_isdelay.png
+turn K1 1
+wait 100
 # M1 DEST: DRFT, the last of the first panel
 tap LFO
 wait 30

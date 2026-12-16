@@ -16,6 +16,7 @@ CV	pitch
 CV1	pitch 1
 COL	color
 DRFT	drift
+CT	cents
 WAV	wave
 RES	resonance
 EGL	E G level

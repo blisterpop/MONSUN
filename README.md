@@ -57,7 +57,7 @@ switched off). The screen shows what 4 kHz gets. The defaults leave the LADD exa
 
 Two ADSRs: **EG1 (FILT)** moves the cutoff (by EG LEVEL) and **EG2 (AMP)** opens and closes the volume; **EG1 TIME**
 and **EG2 TIME** (SPIRAL 2) scale a whole envelope, up to 10 times slower or 6 times faster. Each also has its own
-**DEST** page (ENV steps through EG1, EG1 DEST, EG2, EG2 DEST) with a level to each of the 19 destinations, like the
+**DEST** page (ENV steps through EG1, EG1 DEST, EG2, EG2 DEST) with a level to each of the 20 destinations, like the
 modulators: EG1 can push BLEND as it sweeps the filter, EG2 can speed up M1 with every note. Glide (always, or AUTO: only legato), legato, VCF FFM,
 velocity to cutoff and level.
 
@@ -66,8 +66,8 @@ shows **ECO**.
 
 ## The modulators
 
-Three, M1 to M3: each has one source, and its own level to each of 19 destinations at once: the sound (CV, CV1,
-WAV, CUT, VCA, FX1, FFM, FX2, FX3, RES, EGL, HPF, COL, DRFT) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV).
+Three, M1 to M3: each has one source, and its own level to each of 20 destinations at once: the sound (CV, CV1,
+WAV, CUT, VCA, DIRT, FFM, MOD, TIME, RES, EGL, HPF, COL, DRFT) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV). DIRT, MOD and TIME move that effect's MIX.
 WAV moves BLEND. CV moves the whole pitch (the filter's key tracking follows); CV1 only the Spiral's (the filter
 stays). COL moves COLOR by up to ±8 dB, on top of the knob (not on MS). Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
 it up or slows it down by up to 4 octaves (ENV: its times); its **LV** destination turns its output from nothing to
@@ -98,15 +98,24 @@ nothing: there is nothing to start.
 
 A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside the filter), then
 
-- **FX1** HARD CLIP, FOLDBACK, S-CURVE, TRI CLIP, SHRED, BIT CRUSH: GAIN, LVL, MIX (for the crusher: RATE, BITS)
-- **FX2** CHORUS, ENSEMBLE, FLANGER: DEPTH, SPD, MIX; WIDTH and FEED on FX MORE
-- **FX3** DELAY (left and right times), PING PONG, LARGE REV, SOFT REV (PRE, SIZE): MIX; FEED and DAMP (- low-pass,
+- **DIRT** HARD CLIP, FOLDBACK, S-CURVE, TRI CLIP, SHRED, BIT CRUSH: GAIN, LVL, MIX (for the crusher: RATE, BITS)
+- **MOD** CHORUS, ENSEMBLE, FLANGER: DEPTH, SPD, MIX; WIDTH and FEED on FX MORE
+- **TIME** DELAY (left and right times), PING PONG, LARGE REV, SOFT REV (PRE, SIZE): MIX; FEED and DAMP (- low-pass,
   + high-pass) on FX MORE. Delay times are free or in tempo (DLY SYNC: 1/2 .. 1/128), up to 1 s.
-  - **FREEZE** (PLAY) holds for good. On the delays the held echoes are a loop and the TIME knobs become its PITCH, speed and
-    pitch together: half the TIME is an octave up, double an octave down. DELAY: left and right apart. With DLY SYNC on the
-    pitch moves in intervals (1/8 to 1/8T a fifth up). Let go, and the delay goes on at the TIME the knobs say.
-  - **DRFT**, a destination for M1..M3, EG1 and EG2: bends the delays' pitch (frozen or not, up to +-24 semitones), and lets
-    the reverbs' tail drift (LARGE REV: left and right against each other; SOFT REV: together). At 0 it does nothing.
+
+**FREEZE** (PLAY) holds what is in TIME for good, on all four types. A frozen delay is a loop, and its pitch can be moved, speed
+and pitch together. By hand:
+
+- **DELAY**: while frozen, TIME L and TIME R become PITCH L and PITCH R (in semitones from where it was caught): half the
+  time is an octave up, double an octave down. With DLY SYNC on the pitch moves in intervals (1/8 to 1/8T: a fifth up).
+  Let go, and the delay goes on at the TIME the knobs say.
+- **PING PONG**: the same with its one TIME; and a **DRFT** knob (K3), frozen or not: a slow random wander of the pitch,
+  OFF up to 200 cents either way. It needs no modulator.
+
+By modulation: **all four TIME effects** have **DRFT** as a destination on the M1, M2, M3, EG1 and EG2 DEST pages. On DELAY and
+PING PONG it bends the pitch, frozen or not, up to +-24 semitones (on PING PONG it adds to the DRFT knob); on the reverbs it makes
+the tail drift (LARGE REV: left and right against each other; SOFT REV: together). The reverbs have no knob for it. Nothing
+moves on the TIME page while DRFT is modulated: it is seen on the DEST pages.
 
 ## Pages
 
@@ -122,7 +131,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | LFO | **M1**, **M1 DEST**, **M2**, **M2 DEST**, **M3**, **M3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / JITT/SMTH (STEP: RATE) |
 | EDIT | **SET** | GLIDE | SUB (middle off; right a sine, left a square, an octave down) | VCF TRACK | VCF FFM |
 | EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | |
-| FX | **FX1**, **FX2**, **FX3**, **FX MORE** | TYPE | | | MIX |
+| FX | **DIRT**, **MOD**, **TIME**, **FX MORE** | TYPE | | | MIX |
 | GLO | **GLOBAL** | TEMPO | VEL>CUT | VEL>VCA | DLY SYNC |
 | GLO again | **SETTINGS** | BEND (semitones) | MIDI CH | VELOCITY (on / fixed) | |
 
@@ -138,7 +147,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 | ALGORITHM | The filter: LADD, MS, VARI, DIODE, on every page |
 | SEQ | **TAP TEMPO**: tap 3+ times; the screen counts the taps (TAP 1, TAP 2), then shows the TEMPO |
 | ARP | **HOLD** (latch): lit while on. Let go of the keys and the note keeps sounding; the next key you play starts afresh. Turning HOLD off lets the note go. Works for MIDI notes too. Not saved with the patch. |
-| PLAY | **FREEZE** (lit): FX3's delay or reverb keeps what it has and takes nothing new, play over it. Short press: only while it is down. Held 0.5 s: latched, let go and it stays; the next press ends it |
+| PLAY | **FREEZE** (lit): TIME's delay or reverb keeps what it has and takes nothing new, play over it. Short press: only while it is down. Held 0.5 s: latched, let go and it stays; the next press ends it |
 
 The sound you are working on saves itself once no note is sounding; the slots only with SAVE. The 16 factory presets
 are still MONSUN's (MONSUN, DARKSUB, ACIDRN, ...), played through Spiral; SPIRALED's own come later.
@@ -159,9 +168,9 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | M3 | 44 | 45 | 46 | 47 |
 | SET | 48 | 49 | 50 | 51 |
 | SET 2 | 52 | 53 | 54 | 55 (HP RES, on FILTER 2) |
-| FX1 DIST | 56 | 57 | 58 | 59 |
-| FX2 ENHANCE | 60 | 61 | 62 | 63 |
-| FX3 REFLECT | 102 | 103 | 104 | 105 |
+| DIRT | 56 | 57 | 58 | 59 |
+| MOD | 60 | 61 | 62 | 63 |
+| TIME | 102 | 103 | 104 | 105 |
 | FX MORE | 106 | 107 | 108 | 109 |
 | SPIRAL 2 | 110 | 111 | 112 | 113 (FILTER, the switcher on the FILTER page) |
 | CHARACTER | 114 (DRIVE) | 115 | 116 | 117 |

@@ -209,6 +209,26 @@ static inline float rd_read(const int16_t *b, int pos, float d)
     return ((float)b[p0] + ((float)b[p1] - (float)b[p0]) * fr) * (1.0f / 8192.0f);
 }
 
+/* SPIRALED: PING PONG's DRFT knob: a slow wander like WNDR's (about 2.5 s from one random point to the next), in octaves */
+static float ping_drift(mn_engine *e, int n)
+{
+    mn_fx *f = &e->fx;
+    int v = e->pt->p[P_X3DRFT];
+    if (!v)
+        return 0.0f;
+    if (!f->wn_rs) {
+        f->wn_rs = 0x51F15EEDu;
+        f->wn_to = wndr_step(0.0f, rnd_bip(&f->wn_rs));
+    }
+    f->wn_ph += (float)n * 0.4f / e->sr;
+    if (f->wn_ph >= 1.0f) {
+        f->wn_ph -= 1.0f;
+        f->wn_from = f->wn_to;
+        f->wn_to = wndr_step(f->wn_to, rnd_bip(&f->wn_rs));
+    }
+    return (f->wn_from + (f->wn_to - f->wn_from) * (0.5f - 0.5f * mn_sin(MN_PI * (0.5f - f->wn_ph)))) * mn_drift_st(v) / 12.0f;
+}
+
 static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
 {
     mn_fx *f = &e->fx;
@@ -242,7 +262,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     int nc = x3 == X3_LARGE ? 6 : 4, na = x3 == X3_LARGE ? 4 : 2;
     float tl = 0.0f, tr = 0.0f, lpc = 1.0f, hpc = 0.0f, rfb = 0.0f, cdamp = 0.2f, size = 1.0f, pre = 0.0f;
     int len[12], c;
-    float fzt[2] = {1.0f, 1.0f}, rdt_l = 0.0f, rdt_r = 0.0f;   /* SPIRALED */
+    float fzt[2] = {1.0f, 1.0f}, dro = mn_clamp(md[D_DRFT], -1.0f, 1.0f) * 2.0f, rdt_l = 0.0f, rdt_r = 0.0f;   /* SPIRALED */
     if (!f->ready) {
         for (i = 0; i < n; i++)
             l[i] = r[i] = mn_soft(in[i]);
@@ -270,8 +290,10 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         f->rd_l = f->rd_r = 0.0f;
         tl = dly_samples(e, p[P_X3P1], sync3);
         tr = x3 == X3_DELAY ? dly_samples(e, p[P_X3P2], sync3) : tl;
-        if (md[D_DRFT] != 0.0f) {        /* SPIRALED: DRFT: the echoes' pitch bends as the time moves */
-            float dm = mn_exp2(mn_clamp(md[D_DRFT], -1.0f, 1.0f) * -2.0f);
+        if (x3 == X3_PING)
+            dro += ping_drift(e, n);
+        if (dro != 0.0f) {               /* SPIRALED: DRFT: the echoes' pitch bends as the time moves */
+            float dm = mn_exp2(-dro);
             tl = mn_clamp(tl * dm, 16.0f, (float)(MN_DLY_FRAMES - 4));
             tr = mn_clamp(tr * dm, 16.0f, (float)(MN_DLY_FRAMES - 4));
         }
@@ -295,7 +317,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
                     if (f->fz_sync != sync3)    /* DLY SYNC switched meanwhile: the speed stays */
                         f->fz_ref[s] = f->fz_knob[s] * u;
                     f->fz_knob[s] = f->fz_ref[s] / u;
-                    fzt[s] = mn_clamp(f->fz_knob[s] * mn_exp2(mn_clamp(md[D_DRFT], -1.0f, 1.0f) * 2.0f), 0.004f, 64.0f);
+                    fzt[s] = mn_clamp(f->fz_knob[s] * mn_exp2(dro), 0.004f, 64.0f);
                 }
             f->fz_sync = sync3;
         }
