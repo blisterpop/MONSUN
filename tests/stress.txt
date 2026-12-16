@@ -5,6 +5,9 @@ wav stress.wav
 wait 1500
 tap HOME
 turn K1 20 20
+wait 200
+tap HOME
+turn K1 20 20
 wait 400
 tap SEL
 turn K1 -15 20

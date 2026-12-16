@@ -6,7 +6,7 @@ shot intro1.png
 wait 900
 shot intro2.png
 wait 1300
-expect page 0
+expect page 19
 expect slot 0
 expect bpm 118
 shot boot.png
@@ -80,17 +80,25 @@ turn K4 4
 wait 30
 expect p49 64
 shot m1step_rate.png
-# SEQ opens FILTER CHARACTER (page 19) and goes back again; PLAY and ARP are free: the page stays
+# SEQ, PLAY and ARP leave the page alone; HOME: CHARACTER (19), SPIRAL (0), SPIRAL 2 (18), and round again
 tap SEQ
-wait 30
-expect page 19
-tap SEQ
-wait 30
-expect page 5
 tap PLAY
 tap ARP
 wait 30
 expect page 5
+expect freeze 0
+tap HOME
+wait 30
+expect page 19
+tap HOME
+wait 30
+expect page 0
+tap HOME
+wait 30
+expect page 18
+tap HOME
+wait 30
+expect page 19
 # presets: the next slot
 turn PRESET 1
 wait 100

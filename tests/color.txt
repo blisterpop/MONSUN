@@ -1,6 +1,8 @@
 # SPIRALED: COLOR, CHARACTER K4 on LADD, VARI, DIODE (MS keeps BITE there); MIDI: CC 117
 wait 2600
-tap SEQ
+tap SEL
+wait 30
+tap HOME
 wait 30
 expect page 19
 turn K4 20

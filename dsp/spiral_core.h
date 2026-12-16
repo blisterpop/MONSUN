@@ -186,7 +186,7 @@ typedef struct {
     int u_ftype;
     float u_drive, u_dmake, u_slope, u_bassf, u_bite, u_morph;
     float u_sub, sub_ph, u_asym, asym_dc, u_e1vel, u_e2vel;   /* SPIRALED: SUB, DIODE ASYM, EG VEL */
-    int freeze;                          /* SPIRALED: FREEZE (PLAY held): FX3 holds what it has */
+    int freeze;                          /* SPIRALED: FREEZE (PLAY): FX3 holds what it has */
     int col_on, u_colok;                 /* SPIRALED: COLOR (two peaking biquads, 2 kHz and 4 kHz) */
     float col_c[2][5], col_z[2][2], u_coldb, col_db;
     mn_adsr fe, ae;
