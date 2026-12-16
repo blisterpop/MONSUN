@@ -10,20 +10,27 @@ static const char *const LWAVE_NAME[MN_NLW] = {"TRI", "SQUARE", "PULSE 25", "TRA
 
 const char *const MN_MODE_NAME[MN_NMODES] = {"LFO", "ENV", "RANDOM", "STEP"};
 const char *const MN_X1_NAME[MN_NX1] = {"HARD CLIP", "FOLDBACK", "S-CURVE", "TRI CLIP", "SHRED", "BIT CRUSH"};
-const char *const MN_X2_NAME[MN_NX2] = {"CHORUS", "ENSEMBLE", "FLANGER"};
-const char *const MN_X3_NAME[MN_NX3] = {"DELAY", "PING PONG", "LARGE REV", "SOFT REV"};
+const char *const MN_X2_NAME[MN_NX2] = {"CHORUS", "ENSEMBLE", "FLANGER", "TREMOLO", "VIBRATO"};
+const char *const MN_X3_NAME[MN_NX3] = {"DELAY", "TAPE", "PING PONG", "LARGE REV", "SOFT REV"};
 const char *const MN_FT_NAME[MN_NFT] = {"LADD", "MS", "VARI", "DIODE"};   /* SPIRALED (names: Jimmy, 13 Dec 2026) */
 const char *const MN_DEST_NAME[MN_NDEST] = {"CV", "CV1", "WAV", "CUT", "VCA", "DIRT", "FFM", "MOD", "TIME",   /* (the effects' MIX) */
                                             "RES", "EGL", "HPF", "COL", "DRFT", "LFO1 RATE", "LFO2 RATE",
-                                            "LFO3 RATE", "LFO1 LVL", "LFO2 LVL", "LFO3 LVL"};
+                                            "LFO3 RATE", "LFO1 LVL", "LFO2 LVL", "LFO3 LVL", "MOD SPD"};
 const char *const MN_DEST_LONG[MN_NDEST] = {"PITCH", "VCO 1 PITCH", "WAVE", "CUTOFF", "VCA",
                                             "DIRT MIX", "FILTER FM", "MOD MIX", "TIME MIX", "RESONANCE",
                                             "EG LEVEL", "HIGH PASS", "COLOR", "TIME DRIFT", "LFO1 RATE", "LFO2 RATE", "LFO3 RATE",
-                                            "LFO1 LEVEL", "LFO2 LEVEL", "LFO3 LEVEL"};
+                                            "LFO1 LEVEL", "LFO2 LEVEL", "LFO3 LEVEL", "MOD SPEED"};
 const char *const MN_DIV_NAME[MN_NDIV] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/4T",
                                           "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64", "1/128"};
 const float MN_DIV_BEATS[MN_NDIV] = {64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.6666667f, 0.5f, 0.3333333f, 0.25f,
                                      0.1666667f, 0.125f, 0.0625f, 0.03125f};
+
+/* SPIRALED: TAPE (D: dotted) */
+const char *const MN_TAPE_NAME[MN_NTAPE] = {"1/128", "1/64", "1/32", "1/16T", "1/32D", "1/16", "1/8T", "1/16D", "1/8", "1/4T",
+                                            "1/8D", "1/4", "1/2T", "1/4D", "1/2", "1/2D", "1 BAR", "1.5 BARS", "2 BARS",
+                                            "3 BARS", "4 BARS", "6 BARS", "8 BARS"};
+const float MN_TAPE_BEATS[MN_NTAPE] = {0.03125f, 0.0625f, 0.125f, 0.1666667f, 0.1875f, 0.25f, 0.3333333f, 0.375f, 0.5f, 0.6666667f,
+                                       0.75f, 1.0f, 1.3333333f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 12.0f, 16.0f, 24.0f, 32.0f};
 
 #define MOD_PARAMS(n)                                                                    \
     {"LFO" n " Mode", "MODE", 0, MK_LIST, MN_NMODES, MN_MODE_NAME},                       \
@@ -71,11 +78,11 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"Dirt Mix", "MIX", 0, MK_UNI, 0, 0},
     {"Mod Type", "TYPE", 0, MK_LIST, MN_NX2, MN_X2_NAME},
     {"Mod Depth", "DEPTH", 60, MK_UNI, 0, 0},
-    {"Mod Speed", "SPD", 30, MK_UNI, 0, 0},
+    {"Mod Speed", "SPD", 40, MK_UNI, 0, 0},
     {"Mod Width", "WIDTH", 127, MK_UNI, 0, 0},
     {"Mod Feedback", "FEED", 64, MK_BIP, 0, 0},
     {"Mod Mix", "MIX", 0, MK_UNI, 0, 0},
-    {"Time Type", "TYPE", 1, MK_LIST, MN_NX3, MN_X3_NAME},
+    {"Time Type", "TYPE", 2, MK_LIST, MN_NX3, MN_X3_NAME},
     {"Time Parameter 1", "TIME", 60, MK_UNI, 0, 0},
     {"Time Parameter 2", "TIME R", 64, MK_UNI, 0, 0},
     {"Time Feedback", "FEED", 50, MK_UNI, 0, 0},
@@ -176,3 +183,7 @@ float mn_drive(int v) { return mn_exp2(((float)v - 64.0f) * (2.5f / 64.0f)); }
 float mn_bassf(int v) { return 0.12f * mn_exp2(((float)v - 64.0f) * (3.0f / 64.0f)); }
 /* SPIRALED: PING PONG's DRFT: fine at the start, 2 semitones either way at the end */
 float mn_drift_st(int v) { return (float)(v * v) * (2.0f / (127.0f * 127.0f)); }
+/* SPIRALED: the MOD effect's speed: 0.01 .. 20 Hz */
+float mn_mod_spd(int v) { return 0.01f * mn_exp2((float)v / 127.0f * 11.0f); }
+/* SPIRALED: TAPE's free TIME: 10 ms .. 16 s */
+float mn_tape_ms(int v) { return 10.0f * mn_exp2((float)v / 127.0f * 10.64f); }

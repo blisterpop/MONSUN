@@ -46,7 +46,7 @@ wait 30
 expect page 5
 turn K1 20
 wait 30
-turn K1 -7
+turn K1 -8
 wait 30
 expect dest 12
 turn K2 -10

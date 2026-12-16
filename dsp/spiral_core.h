@@ -76,8 +76,9 @@ enum { MODE_LFO, MODE_ENV, MODE_RND, MODE_STEP, MN_NMODES };
 enum { SYNC_FREE, SYNC_KEY, SYNC_BPM, SYNC_BPMKEY };
 enum { LW_TRI, LW_SQR, LW_PULSE, LW_TRAP, LW_CHAOS, LW_WNDR, MN_NLW };   /* SPIRALED: + WNDR */
 enum { X1_HARD, X1_FOLD, X1_SCURVE, X1_TRI, X1_SHRED, X1_CRUSH, MN_NX1 };
-enum { X2_CHORUS, X2_ENSEMBLE, X2_FLANGER, MN_NX2 };
-enum { X3_DELAY, X3_PING, X3_LARGE, X3_SOFT, MN_NX3 };
+enum { X2_CHORUS, X2_ENSEMBLE, X2_FLANGER, X2_TREM, X2_VIB, MN_NX2 };   /* SPIRALED: + TREMOLO, VIBRATO */
+enum { X3_DELAY, X3_TAPE, X3_PING,   /* SPIRALED: + TAPE */
+       X3_LARGE, X3_SOFT, MN_NX3 };
 enum { FT_LADDER, FT_MS20, FT_SVF, FT_DIODE, MN_NFT };   /* SPIRALED: the filter types */
 extern const char *const MN_MODE_NAME[MN_NMODES];
 extern const char *const MN_X1_NAME[MN_NX1], *const MN_X2_NAME[MN_NX2], *const MN_X3_NAME[MN_NX3];
@@ -87,12 +88,14 @@ extern const char *const MN_FT_NAME[MN_NFT];
 enum { D_CV, D_CV1, D_WAVE, D_CUT, D_VCA, D_FX1, D_FFM, D_FX2, D_FX3, D_RES, D_EGL, D_HPF,
        D_COL,      /* SPIRALED: COLOR (CV2, MONSUN's VCO 2 pitch, removed: the Spiral voice has no second VCO) */
        D_DRFT,     /* SPIRALED: FX3 DRIFT: the delays' pitch (frozen or not), the reverbs' tail */
-       D_M1R, D_M2R, D_M3R, D_M1L, D_M2L, D_M3L,   /* SPIRALED: the modulators' RATE and LVL, so they modulate each other */
+       D_M1R, D_M2R, D_M3R, D_M1L, D_M2L, D_M3L,
+       D_X2S,      /* SPIRALED: MOD SPD: the speed of the MOD effect's own LFO */
+                   /* SPIRALED: the modulators' RATE and LVL, so they modulate each other */
        MN_NDEST };
 #define MN_NDEST_MAIN D_M1R
 /* SPIRALED (phase 3c): the sources with a level to each destination: M1..M3, then EG1 (FILT) and EG2 (AMP) */
 #define MN_NSRC 5
-#define MN_SRC_EG1 3                /* the first 13: the sound (SPIRALED: CV2 out, COL in); the last 6: the MOD panel */
+#define MN_SRC_EG1 3                /* the first 13: the sound (SPIRALED: CV2 out, COL in); the last 7: the second panel */
 extern const char *const MN_DEST_NAME[MN_NDEST];
 extern const char *const MN_DEST_LONG[MN_NDEST];
 
@@ -136,6 +139,14 @@ typedef struct {
     float jph, jit, sm;                  /* SPIRALED: JITT (its clock, its value), SMTH (the smoothed output) */
 } mn_mod;
 
+/* SPIRALED: TAPE's own times, short to long, with more dotted ones */
+#define MN_NTAPE 23
+extern const char *const MN_TAPE_NAME[MN_NTAPE];
+extern const float MN_TAPE_BEATS[MN_NTAPE];
+/* TAPE's memory: the delay's, as one mono tape at a sixth of the sample rate, 8 bits a slot (mu-law): 24 s */
+#define MN_TAPE_DIV 6
+#define MN_TAPE_SLOTS (MN_DLY_FRAMES * 4)
+
 /* FX-Speicher: den gibt der Host (FM-1: der RAM-Pool) */
 #define MN_DLY_FRAMES 44100              /* 1 s, wie am Typhon */
 #define MN_CHO_FRAMES 2048               /* FX2 */
@@ -150,6 +161,9 @@ typedef struct {
     float *cho;
     int cho_pos;
     float cho_ph, cho_fb;
+    float ml[2], mh[2], mw, mw_w[3], vb_a;   /* SPIRALED: MOD's lo-fi (worn: ml, crushed: mh) and its wander; VIBRATO's depth */
+    uint32_t mw_rs;
+    int mh_n;
     /* FX3 */
     int16_t *dl, *dr;
     int dpos;
@@ -166,8 +180,11 @@ typedef struct {
     int rd_pos, rd_fill;
     float rd_l, rd_r;
     /* SPIRALED: PING PONG's DRFT knob: a slow wander of its own */
-    float wn_ph, wn_from, wn_to;
-    int kind;                            /* SPIRALED: what ran last: 0 nothing yet, 1 a delay, 2 a reverb */
+    float wn_w[3];                       /* (phase, from, to) */
+    int kind;                            /* SPIRALED: what ran last: 0 nothing yet, 1 a delay, 2 a reverb, 3 TAPE */
+    /* SPIRALED: TAPE: the slot being written, the samples in it so far; the frozen loop; wow and flutter; the tone */
+    int tp_w, tp_sub, tp_start, tp_len, tp_x, tp_i, tp_jump;
+    float tp_acc, tp_f, tp_ph[2], tp_wow, tp_lp[2];
     uint32_t wn_rs;
     int ready;
 } mn_fx;
@@ -250,6 +267,9 @@ void mn_hold(mn_engine *e, int on);      /* SPIRALED: latch: released notes keep
 void mn_bend(mn_engine *e, int v14);     /* 0..16383, 8192 Mitte */
 
 float mn_frozen_rate(const mn_engine *e, int side);   /* SPIRALED: the frozen delay's speed by its TIME knob (1 = as caught), 0: none */
+int mn_tape_div(const mn_engine *e, int v);   /* SPIRALED: TAPE's TIME with DLY SYNC on: the division it plays */
+float mn_mod_spd(int v);                 /* SPIRALED: the MOD effect's SPD, Hz */
+float mn_tape_ms(int v);                 /* SPIRALED: TAPE's free TIME */
 float mn_drift_st(int v);                /* SPIRALED: PING PONG's DRFT knob: how far it wanders, +- semitones (0: off) */
 float mn_bpm(const mn_engine *e);
 float mn_mod_out(const mn_engine *e, int m);   /* für die Anzeige: -1..1 */

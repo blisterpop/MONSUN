@@ -1,0 +1,64 @@
+# SPIRALED: TAPE (TIME's second type), TREMOLO and VIBRATO (MOD's last two), MOD SPD as a destination
+wait 2600
+tap FX
+wait 30
+tap FX
+wait 30
+expect page 13
+# MOD: CHORUS -> VIBRATO (the end of the list), back one: TREMOLO
+turn K1 9
+wait 30
+expect p28 127
+turn K1 -1
+wait 30
+expect p28 95
+turn K4 60
+wait 1300
+shot tm_trem.png
+tap FX
+wait 30
+expect page 14
+# PING PONG back one: TAPE; its third knob is DRFT
+turn K1 -1
+wait 30
+expect p34 32
+turn K2 -40
+wait 30
+turn K2 127
+wait 30
+expect p35 127
+turn K4 60
+wait 30
+expect p98 0
+turn K3 30
+wait 1300
+expect p98 30
+expect p36 64
+shot tm_tape.png
+press PLAY
+wait 600
+release PLAY
+wait 100
+expect freeze 1
+turn K2 -12
+wait 1300
+shot tm_tapefrz.png
+# TAPE to DELAY while frozen: other memory, so FREEZE lets go
+turn K1 -1
+wait 100
+expect p34 0
+expect freeze 0
+tap FX
+wait 1300
+shot tm_more.png
+# MOD SPD: the last destination
+tap LFO
+wait 30
+tap LFO
+wait 30
+turn K1 40
+wait 30
+expect dest 20
+turn K2 20
+wait 1300
+shot tm_dest.png

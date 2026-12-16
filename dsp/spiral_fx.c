@@ -209,24 +209,121 @@ static inline float rd_read(const int16_t *b, int pos, float d)
     return ((float)b[p0] + ((float)b[p1] - (float)b[p0]) * fr) * (1.0f / 8192.0f);
 }
 
-/* SPIRALED: PING PONG's DRFT knob: a slow wander like WNDR's (about 2.5 s from one random point to the next), in octaves */
+/* SPIRALED: a slow random wander, -1 .. 1: w = {phase, from, to} */
+static float wander(float *w, uint32_t *rs, uint32_t seed, float inc)
+{
+    if (!*rs) {
+        *rs = seed;
+        w[2] = wndr_step(0.0f, rnd_bip(rs));
+    }
+    w[0] += inc;
+    if (w[0] >= 1.0f) {
+        w[0] -= 1.0f;
+        w[1] = w[2];
+        w[2] = wndr_step(w[2], rnd_bip(rs));
+    }
+    return w[1] + (w[2] - w[1]) * (0.5f - 0.5f * mn_sin(MN_PI * (0.5f - w[0])));
+}
+
+/* ---- SPIRALED: TAPE ---- one mono tape over dl and dr, a slot every 6 samples, mu-law in 8 bits: dull, a little noisy,
+ * long (24 s). Into it through a soft saturation; wow and flutter are built in. */
+static inline int8_t tp_enc(float x)
+{
+    union { float f; uint32_t u; } b;
+    int c;
+    b.f = 1.0f + mn_clamp(mn_abs(x), 0.0f, 0.99f) * 255.0f;      /* 1 .. 256: the exponent and 4 bits of the mantissa */
+    c = (int)(b.u >> 19) - (127 << 4);
+    return (int8_t)(x < 0.0f ? -c : c);
+}
+static inline float tp_at(const mn_fx *f, int i)
+{
+    union { float f; uint32_t u; } b;
+    int c;
+    if (i < 0)
+        i += MN_TAPE_SLOTS;
+    else if (i >= MN_TAPE_SLOTS)
+        i -= MN_TAPE_SLOTS;
+    c = i < MN_TAPE_SLOTS / 2 ? ((const int8_t *)f->dl)[i] : ((const int8_t *)f->dr)[i - MN_TAPE_SLOTS / 2];
+    if (!c)
+        return 0.0f;
+    b.u = ((uint32_t)((c < 0 ? -c : c) + (127 << 4)) << 19) + (1u << 18);   /* the middle of the step */
+    return (c < 0 ? 1.0f - b.f : b.f - 1.0f) * (1.0f / 255.0f);
+}
+static inline float tp_read(const mn_fx *f, int i, float fr)
+{
+    float a = tp_at(f, i);
+    return a + (tp_at(f, i + 1) - a) * fr;
+}
+static inline void tp_put(mn_fx *f, float x)
+{
+    f->tp_acc += x;
+    if (++f->tp_sub < MN_TAPE_DIV)
+        return;
+    x = f->tp_acc * (1.0f / MN_TAPE_DIV);
+    f->tp_sub = 0;
+    f->tp_acc = 0.0f;
+    if (f->tp_w < MN_TAPE_SLOTS / 2)
+        ((int8_t *)f->dl)[f->tp_w] = tp_enc(x);
+    else
+        ((int8_t *)f->dr)[f->tp_w - MN_TAPE_SLOTS / 2] = tp_enc(x);
+    if (++f->tp_w >= MN_TAPE_SLOTS)
+        f->tp_w = 0;
+}
+#define TP_MAX ((float)(MN_TAPE_SLOTS - 300))
+static int tape_idx(int v) { return (v * (MN_NTAPE - 1) + 63) / 127; }
+int mn_tape_div(const mn_engine *e, int v)       /* too long for the tape at this tempo: the next shorter one that fits */
+{
+    int i = tape_idx(v);
+    while (i && e->sr * 60.0f / mn_bpm(e) * MN_TAPE_BEATS[i] > TP_MAX * MN_TAPE_DIV)
+        i--;
+    return i;
+}
+static float tape_slots(const mn_engine *e, int v, int sync)
+{
+    float s = sync ? e->sr * 60.0f / mn_bpm(e) * MN_TAPE_BEATS[mn_tape_div(e, v)] : e->sr * 0.001f * mn_tape_ms(v);
+    return mn_clamp(s * (1.0f / MN_TAPE_DIV), 8.0f, TP_MAX);
+}
+static float tape_unit(int v, int sync) { return sync ? MN_TAPE_BEATS[tape_idx(v)] : mn_tape_ms(v); }
+
+static float tape_play(mn_fx *f, float to)       /* FREEZE: the loop at its speed (an integer and a fraction: 24 s is long) */
+{
+    float y = tp_read(f, f->tp_start + f->tp_i, f->tp_f), w;
+    int k;
+    if (f->tp_i >= f->tp_len - f->tp_x) {        /* the end fades into what came before the start */
+        w = ((float)(f->tp_i - (f->tp_len - f->tp_x)) + f->tp_f) / (float)f->tp_x;
+        y += (tp_read(f, f->tp_start + f->tp_i - f->tp_len, f->tp_f) - y) * w;
+    }
+    f->fz_rate[0] += (to - f->fz_rate[0]) * 0.001f;
+    f->tp_f += f->fz_rate[0] * (1.0f / MN_TAPE_DIV);
+    k = (int)f->tp_f;
+    f->tp_f -= (float)k;
+    f->tp_i += k;
+    while (f->tp_i >= f->tp_len)
+        f->tp_i -= f->tp_len;
+    return y;
+}
+
+static float tape_live(mn_fx *f, float to)       /* the head, TIME behind: small moves glide, big ones jump */
+{
+    float fr;
+    int d, p;
+    f->dsl += (to - f->dsl) * 0.0003f;
+    d = (int)f->dsl;
+    fr = (float)f->tp_sub * (1.0f / MN_TAPE_DIV) - (f->dsl - (float)d) - f->tp_wow;
+    p = (int)fr;
+    if ((float)p > fr)
+        p--;
+    return tp_read(f, f->tp_w - d + p, fr - (float)p);
+}
+
+/* SPIRALED: PING PONG's (and TAPE's) DRFT knob: a slow wander like WNDR's (about 2.5 s from one random point to the next), in octaves */
 static float ping_drift(mn_engine *e, int n)
 {
     mn_fx *f = &e->fx;
     int v = e->pt->p[P_X3DRFT];
     if (!v)
         return 0.0f;
-    if (!f->wn_rs) {
-        f->wn_rs = 0x51F15EEDu;
-        f->wn_to = wndr_step(0.0f, rnd_bip(&f->wn_rs));
-    }
-    f->wn_ph += (float)n * 0.4f / e->sr;
-    if (f->wn_ph >= 1.0f) {
-        f->wn_ph -= 1.0f;
-        f->wn_from = f->wn_to;
-        f->wn_to = wndr_step(f->wn_to, rnd_bip(&f->wn_rs));
-    }
-    return (f->wn_from + (f->wn_to - f->wn_from) * (0.5f - 0.5f * mn_sin(MN_PI * (0.5f - f->wn_ph)))) * mn_drift_st(v) / 12.0f;
+    return wander(f->wn_w, &f->wn_rs, 0x51F15EEDu, (float)n * 0.4f / e->sr) * mn_drift_st(v) / 12.0f;
 }
 
 static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
@@ -250,19 +347,24 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     /* FX2 */
     int x2 = mn_list_index(P_X2TYPE, p[P_X2TYPE]);
     float mix2 = mn_clamp(nrm(p[P_X2MIX]) + md[D_FX2], 0.0f, 1.0f);
-    float spd = 0.03f * mn_exp2(nrm(p[P_X2SPD]) * 8.0f), dep = nrm(p[P_X2DEPTH]), wid = nrm(p[P_X2WIDTH]);
-    float fb2 = bipn(p[P_X2FEED]) * (x2 == X2_FLANGER ? 0.92f : 0.6f);
+    float spd = mn_clamp(mn_mod_spd(p[P_X2SPD]) * mn_exp2(mn_clamp(md[D_X2S], -1.0f, 1.0f) * 4.0f), 0.001f, 40.0f), dep = nrm(p[P_X2DEPTH]), wid = nrm(p[P_X2WIDTH]);
+    float fb2 = bipn(p[P_X2FEED]) * (x2 == X2_FLANGER ? 0.92f : x2 >= X2_TREM ? 0.0f : 0.6f);
+    /* SPIRALED: FEED doubles as lo-fi, on its own (slower) curve: left worn (dull, unsteady), right crushed */
+    float lofi = bipn(p[P_X2FEED]), worn = lofi < 0.0f ? lofi * lofi : 0.0f, crush = lofi > 0.0f ? lofi * lofi : 0.0f;
+    float wcut = 1.0f, wgo = 0.0f, crq = 1.0f, tk = 1.0f, tamt = 0.0f, vbt = 0.0f, uns = 0.0f;
+    int chold = 1;
     float base = x2 == X2_FLANGER ? 0.0006f : x2 == X2_ENSEMBLE ? 0.009f : 0.007f;
     float span = x2 == X2_FLANGER ? 0.004f : x2 == X2_ENSEMBLE ? 0.003f : 0.005f;
     /* FX3 */
     int x3 = mn_list_index(P_X3TYPE, p[P_X3TYPE]);
     float mix3 = mn_clamp(nrm(p[P_X3MIX]) + md[D_FX3], 0.0f, 1.0f);
     float fb3 = nrm(p[P_X3FEED]) * 0.95f, damp = bipn(p[P_X3DAMP]);
-    int sync3 = p[P_X3SYNC] >= 64, rev = x3 >= X3_LARGE;
+    int sync3 = p[P_X3SYNC] >= 64, rev = x3 >= X3_LARGE, tape = x3 == X3_TAPE, kind = tape ? 3 : 1 + rev;
     int nc = x3 == X3_LARGE ? 6 : 4, na = x3 == X3_LARGE ? 4 : 2;
     float tl = 0.0f, tr = 0.0f, lpc = 1.0f, hpc = 0.0f, rfb = 0.0f, cdamp = 0.2f, size = 1.0f, pre = 0.0f;
     int len[12], c;
     float fzt[2] = {1.0f, 1.0f}, dro = mn_clamp(md[D_DRFT], -1.0f, 1.0f) * 2.0f, rdt_l = 0.0f, rdt_r = 0.0f;   /* SPIRALED */
+    float wowt = 0.0f, wows = 0.0f;
     if (!f->ready) {
         for (i = 0; i < n; i++)
             l[i] = r[i] = mn_soft(in[i]);
@@ -285,7 +387,27 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         lpc = mn_clamp(1.0f + damp * 0.94f, 0.06f, 1.0f);
     if (damp > 0.02f)
         hpc = mn_clamp(2.0f * MN_PI * 20.0f * mn_exp2(damp * 7.0f) / sr, 0.0f, 0.5f);
-    if (f->kind != 1 + rev) {            /* SPIRALED: from a delay to a reverb or back: they share memory, so it starts empty */
+    if (mix2 > 0.001f) {                 /* SPIRALED: MOD: lo-fi, TREMOLO, VIBRATO (once a block) */
+        uns = x2 == X2_VIB ? mn_clamp(dep * 2.0f - 1.0f, 0.0f, 1.0f) : 0.0f;
+        if (worn > 0.0f || uns > 0.0f)
+            wgo = wander(f->mw_w, &f->mw_rs, 0x2F6E2B1Du, (float)n * 1.1f / sr);
+        if (worn > 0.0f)                 /* 16 kHz down to 700 Hz */
+            wcut = 1.0f - mn_exp2(-2.0f * MN_PI * 1.442695f * 16000.0f * mn_exp2(-4.5f * worn) / sr);
+        if (crush > 0.0f) {              /* the sample rate down to 1/12, 14 bits down to 4 */
+            chold = 1 + (int)(crush * 11.0f + 0.5f);
+            crq = mn_exp2(13.0f - 10.0f * crush);
+        }
+        if (x2 == X2_TREM) {             /* DEPTH: to the middle deeper, from there the same depth but choppier */
+            tamt = mn_clamp(dep * 2.0f, 0.0f, 1.0f);
+            tk = 1.0f + mn_clamp(dep * 2.0f - 1.0f, 0.0f, 1.0f) * 11.0f;
+        }
+        if (x2 == X2_VIB) {              /* DEPTH: up to +-60 cents at the middle; from there deeper and unsteady */
+            float d1 = mn_clamp(dep * 2.0f, 0.0f, 1.0f);
+            vbt = mn_clamp((0.035f * d1 * d1 + 0.035f * uns) / (2.0f * MN_PI * spd), 0.0f, 0.008f) * (1.0f + 0.4f * uns * wgo) * 0.7f;
+            spd *= 1.0f + 0.6f * uns * wgo;
+        }
+    }
+    if (f->kind != kind) {               /* SPIRALED: from a delay to a reverb, to TAPE or back: they share memory, so it starts empty */
         if (f->kind) {
             if (e->freeze) {             /* nothing there to hold: FREEZE lets go */
                 e->freeze = 0;
@@ -305,17 +427,22 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
             f->y_dc[0] = f->y_last[0];   /* what sounded last fades within a few ms */
             f->y_dc[1] = f->y_last[1];
         }
-        f->kind = 1 + rev;
+        f->kind = kind;
+        f->tp_w = f->tp_sub = 0;
+        f->tp_acc = f->tp_wow = f->tp_lp[0] = f->tp_lp[1] = 0.0f;
     }
     if (!rev) {
         f->rd_fill = 0;                  /* SPIRALED: the delays use DRFT's memory */
         f->rd_l = f->rd_r = 0.0f;
-        tl = dly_samples(e, p[P_X3P1], sync3);
+        tl = tape ? tape_slots(e, p[P_X3P1], sync3) : dly_samples(e, p[P_X3P1], sync3);
         tr = x3 == X3_DELAY ? dly_samples(e, p[P_X3P2], sync3) : tl;
-        if (x3 == X3_PING)
+        if (x3 == X3_PING || tape)
             dro += ping_drift(e, n);
         if (dro != 0.0f) {               /* SPIRALED: DRFT: the echoes' pitch bends as the time moves */
-            float dm = mn_exp2(-dro);
+            float dm = mn_exp2(-dro), span = 0.4f * sr / MN_TAPE_DIV;
+            if (tape)                    /* a share of at most 0.4 s: on 8 bars a share of it all would be seconds */
+                tl = mn_clamp(tl + (tl < span ? tl : span) * (dm - 1.0f), 4.0f, TP_MAX);
+            else
             tl = mn_clamp(tl * dm, 16.0f, (float)(MN_DLY_FRAMES - 4));
             tr = mn_clamp(tr * dm, 16.0f, (float)(MN_DLY_FRAMES - 4));
         }
@@ -323,9 +450,37 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
             f->dsl = tl;
             f->dsr = tr;
         }
+        if (tape) {                      /* wow (0.55 Hz, 0.7 ms) and flutter (6.1 Hz, 0.06 ms): about 5 cents each */
+            float a, b;
+            f->tp_ph[0] += (float)n * 0.55f / sr;
+            f->tp_ph[1] += (float)n * 6.1f / sr;
+            for (c = 0; c < 2; c++)
+                f->tp_ph[c] -= (float)(int)f->tp_ph[c];
+            a = mn_sin(MN_PI * 0.5f * (1.0f - 4.0f * mn_abs(f->tp_ph[0] - 0.5f)));
+            b = mn_sin(MN_PI * 0.5f * (1.0f - 4.0f * mn_abs(f->tp_ph[1] - 0.5f)));
+            wowt = (0.0007f * (1.0f + a) + 0.00006f * (1.0f + b)) * sr / MN_TAPE_DIV;
+            wows = (wowt - f->tp_wow) / (float)n;
+            dro += 0.004f * a + 0.003f * b;      /* (frozen: the same in speed) */
+            if (mn_abs(tl - f->dsl) > 0.5f * sr / MN_TAPE_DIV) {
+                f->dsl = tl;
+                f->tp_jump = 1;
+            }
+        }
         {   /* SPIRALED: FREEZE: catch the loop, set its speed, let it go */
             int knob[2] = {p[P_X3P1], x3 == X3_DELAY ? p[P_X3P2] : p[P_X3P1]}, s;
-            if (e->freeze && !f->fz_on)
+            if (e->freeze && !f->fz_on && tape) {
+                f->tp_len = (int)f->dsl;
+                f->tp_start = f->tp_w - f->tp_len;
+                if (f->tp_start < 0)
+                    f->tp_start += MN_TAPE_SLOTS;
+                f->tp_x = f->tp_len / 4 < 64 ? f->tp_len / 4 : 64;
+                f->tp_i = 0;
+                f->tp_f = 0.0f;
+                f->fz_rate[0] = f->fz_knob[0] = f->fz_knob[1] = 1.0f;
+                f->fz_ref[0] = f->fz_ref[1] = tape_unit(knob[0], sync3);
+                f->fz_sync = sync3;
+                f->fz_on = 2;
+            } else if (e->freeze && !f->fz_on)
                 fz_catch(e, sync3, knob);
             else if (!e->freeze && f->fz_on) {
                 f->fz_on = 0;
@@ -335,7 +490,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
             }
             if (f->fz_on)
                 for (s = 0; s < 2; s++) {
-                    float u = dly_unit(knob[s], sync3);
+                    float u = tape ? tape_unit(knob[s], sync3) : dly_unit(knob[s], sync3);
                     if (f->fz_sync != sync3)    /* DLY SYNC switched meanwhile: the speed stays */
                         f->fz_ref[s] = f->fz_knob[s] * u;
                     f->fz_knob[s] = f->fz_ref[s] / u;
@@ -359,6 +514,11 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         pre = nrm(p[P_X3P1]) * 0.1f * sr;   /* PRE: bis 100 ms */
         for (c = 0; c < 12; c++)
             len[c] = (int)((float)f->clen[c] * size);
+    }
+    if (tape) {                          /* SPIRALED: FEED past nine tenths feeds itself; no DC round the loop */
+        fb3 = nrm(p[P_X3FEED]) * 1.12f;
+        if (hpc < 0.005f)
+            hpc = 0.005f;
     }
     if (e->freeze) {                     /* SPIRALED: FREEZE: no new input, no loss, no damping */
         fb3 = 1.0f;
@@ -402,9 +562,46 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
                 }
                 wl *= 0.4f;
                 wr *= 0.4f;
+            } else if (x2 == X2_TREM) {  /* SPIRALED: the level goes up and down; WIDTH sets left against right: auto-pan */
+                float a = 1.0f - 4.0f * mn_abs(ph - 0.5f), b = 1.0f - 4.0f * mn_abs(phr - 0.5f);
+                a = mn_clamp(a * (1.5f - 0.5f * a * a) * tk, -1.0f, 1.0f);
+                b = mn_clamp(b * (1.5f - 0.5f * b * b) * tk, -1.0f, 1.0f);
+                wl = x * (1.0f - tamt * (0.5f - 0.5f * a));
+                wr = x * (1.0f - tamt * (0.5f - 0.5f * b));
+            } else if (x2 == X2_VIB) {   /* SPIRALED: only the moved sound (MIX full: vibrato; half: a chorus) */
+                float a, b;
+                phr = ph + wid * 0.25f;
+                if (phr >= 1.0f)
+                    phr -= 1.0f;
+                a = 1.0f - 4.0f * mn_abs(ph - 0.5f);
+                b = 1.0f - 4.0f * mn_abs(phr - 0.5f);
+                f->vb_a += (vbt - f->vb_a) * 0.001f;
+                wl = ring_read(f->cho, MN_CHO_FRAMES, f->cho_pos, (0.009f + f->vb_a * a * (1.5f - 0.5f * a * a)) * sr + f->mw);
+                wr = ring_read(f->cho, MN_CHO_FRAMES, f->cho_pos, (0.009f + f->vb_a * b * (1.5f - 0.5f * b * b)) * sr + f->mw);
             } else {
-                wl = ring_read(f->cho, MN_CHO_FRAMES, f->cho_pos, (base + span * dep * (1.0f - 2.0f * mn_abs(ph - 0.5f))) * sr + 1.0f);
-                wr = ring_read(f->cho, MN_CHO_FRAMES, f->cho_pos, (base + span * dep * (1.0f - 2.0f * mn_abs(phr - 0.5f))) * sr + 1.0f);
+                wl = ring_read(f->cho, MN_CHO_FRAMES, f->cho_pos, (base + span * dep * (1.0f - 2.0f * mn_abs(ph - 0.5f))) * sr + 1.0f + f->mw);
+                wr = ring_read(f->cho, MN_CHO_FRAMES, f->cho_pos, (base + span * dep * (1.0f - 2.0f * mn_abs(phr - 0.5f))) * sr + 1.0f + f->mw);
+            }
+            if (worn > 0.0f || f->mw > 0.01f) {      /* SPIRALED: worn: dull, a wandering delay, the level of TREMOLO too */
+                f->mw += (worn * (0.5f + 0.5f * wgo) * 0.0015f * sr - f->mw) * 0.0005f;
+                if (x2 == X2_TREM) {
+                    float g = 1.0f - f->mw * (0.6f / 66.0f);
+                    wl *= g;
+                    wr *= g;
+                }
+                f->ml[0] += wcut * (wl - f->ml[0]);
+                f->ml[1] += wcut * (wr - f->ml[1]);
+                wl = f->ml[0];
+                wr = f->ml[1];
+            }
+            if (crush > 0.0f) {          /* SPIRALED: crushed: a low sample rate, few bits */
+                if (++f->mh_n >= chold) {
+                    f->mh_n = 0;
+                    f->mh[0] = (float)(int32_t)(wl * crq + (wl < 0.0f ? -0.5f : 0.5f)) / crq;
+                    f->mh[1] = (float)(int32_t)(wr * crq + (wr < 0.0f ? -0.5f : 0.5f)) / crq;
+                }
+                wl = f->mh[0];
+                wr = f->mh[1];
             }
             f->cho_fb = 0.5f * (wl + wr);
             if (++f->cho_pos >= MN_CHO_FRAMES)
@@ -425,6 +622,32 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
             float wl, wr;
             if (!rev) {
                 float yl, yr, il, ir, wa, wb;
+                if (tape) {              /* SPIRALED: TAPE */
+                    if (f->fz_on) {
+                        yl = tape_play(f, fzt[0]);
+                        f->tp_sub = 0;
+                        f->tp_acc = 0.0f;
+                    } else {
+                        f->tp_wow += wows;
+                        yl = tape_live(f, tl);
+                    }
+                    f->tp_lp[0] += 0.4f * (yl - f->tp_lp[0]);        /* the head: 3.5 kHz, 12 dB */
+                    f->tp_lp[1] += 0.4f * (f->tp_lp[0] - f->tp_lp[1]);
+                    yl = yr = f->tp_lp[1];
+                    if (f->fz_on == 2 || f->w_rel || f->tp_jump) {
+                        if (f->fz_on)
+                            f->fz_on = 1;
+                        f->w_rel = f->tp_jump = 0;
+                        f->y_dc[0] = f->y_last[0] - yl;
+                        f->y_dc[1] = f->y_last[1] - yr;
+                    }
+                    if (!f->fz_on) {
+                        f->dfl += lpc * (yl - f->dfl);
+                        f->dhl += hpc * (f->dfl - f->dhl);
+                        tp_put(f, mn_soft((0.5f * (L + R) + (f->dfl - f->dhl) * fb3) * 1.4f) * (1.0f / 1.4f));
+                    }
+                    goto dly_out;
+                }
                 if (f->fz_on) {          /* SPIRALED: FREEZE: the loop, at its speed; the memory rests */
                     yl = fz_play(f, 0, x3 == X3_PING, fzt[0]);
                     yr = fz_play(f, 1, x3 == X3_PING, fzt[1]);

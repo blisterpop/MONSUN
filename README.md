@@ -57,7 +57,7 @@ switched off). The screen shows what 4 kHz gets. The defaults leave the LADD exa
 
 Two ADSRs: **EG1 (FILT)** moves the cutoff (by EG LEVEL) and **EG2 (AMP)** opens and closes the volume; **EG1 TIME**
 and **EG2 TIME** (SPIRAL 2) scale a whole envelope, up to 10 times slower or 6 times faster. Each also has its own
-**DEST** page (ENV steps through EG1, EG1 DEST, EG2, EG2 DEST) with a level to each of the 20 destinations, like the
+**DEST** page (ENV steps through EG1, EG1 DEST, EG2, EG2 DEST) with a level to each of the 21 destinations, like the
 modulators: EG1 can push BLEND as it sweeps the filter, EG2 can speed up LFO1 with every note. Glide (always, or AUTO: only legato), legato, VCF FFM,
 velocity to cutoff and level.
 
@@ -66,8 +66,8 @@ shows **ECO**.
 
 ## The modulators
 
-Three, LFO1 to LFO3: each has one source, and its own level to each of 20 destinations at once: the sound (CV, CV1,
-WAV, CUT, VCA, DIRT, FFM, MOD, TIME, RES, EGL, HPF, COL, DRFT) and the modulators themselves (LFO1 to LFO3, RATE and LVL). DIRT, MOD and TIME move that effect's MIX.
+Three, LFO1 to LFO3: each has one source, and its own level to each of 21 destinations at once: the sound (CV, CV1,
+WAV, CUT, VCA, DIRT, FFM, MOD, TIME, RES, EGL, HPF, COL, DRFT) and the modulators themselves (LFO1 to LFO3, RATE and LVL; and MOD SPD, the speed of the MOD effect). DIRT, MOD and TIME move that effect's MIX.
 WAV moves BLEND. CV moves the whole pitch (the filter's key tracking follows); CV1 only the Spiral's (the filter
 stays). COL moves COLOR by up to ±8 dB, on top of the knob (not on MS). Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
 it up or slows it down by up to 4 octaves (ENV: its times); its **LVL** destination turns its output from nothing to
@@ -99,21 +99,28 @@ nothing: there is nothing to start.
 A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside the filter), then
 
 - **DIRT** HARD CLIP, FOLDBACK, S-CURVE, TRI CLIP, SHRED, BIT CRUSH: GAIN, LVL, MIX (for the crusher: RATE, BITS)
-- **MOD** CHORUS, ENSEMBLE, FLANGER: DEPTH, SPD, MIX; WIDTH and FEED on FX MORE
-- **TIME** DELAY (left and right times), PING PONG, LARGE REV, SOFT REV (PRE, SIZE): MIX; FEED and DAMP (- low-pass,
+- **MOD** CHORUS, ENSEMBLE, FLANGER, TREMOLO, VIBRATO: DEPTH, SPD (0.01 to 20 Hz), MIX; WIDTH and FEED on FX MORE. Some knobs do two things:
+  - DEPTH: on TREMOLO deeper up to the middle, from there choppier; on VIBRATO deeper, and from the middle on unsteady too.
+  - WIDTH: the stereo spread; on TREMOLO it sets left against right (full: auto-pan; 0: both together).
+  - FEED: feedback, and **lo-fi** on a slower curve: left of the middle worn (dull, wavering), right of it crushed (low sample
+    rate, few bits). In the middle clean. TREMOLO and VIBRATO have no feedback: there the knob is MOD LOFI.
+- **TIME** DELAY (left and right times), TAPE, PING PONG, LARGE REV, SOFT REV (PRE, SIZE): MIX; FEED and DAMP (- low-pass,
   + high-pass) on FX MORE. Delay times are free or in tempo (DLY SYNC: 1/2 .. 1/128), up to 1 s.
+  - **TAPE** is mono, dark and a little noisy, with wow, flutter and saturation built in. Its times go further: 1/128 to 8 BARS with
+    dotted (D) and triplet (T) ones, or 10 ms to 16 s free; right is longer in both. The tape holds 24 s: a time that doesn't fit at
+    a slow tempo plays (and shows) as the next shorter one (8 BARS fits from about 81 BPM). FEED near its end feeds itself.
 
-**FREEZE** (PLAY) holds what is in TIME for good, on all four types (changing TYPE between a delay and a reverb lets it go). A frozen delay is a loop, and its pitch can be moved, speed
+**FREEZE** (PLAY) holds what is in TIME for good, on every type (changing TYPE lets it go, except between DELAY and PING PONG). A frozen delay is a loop, and its pitch can be moved, speed
 and pitch together. By hand:
 
 - **DELAY**: while frozen, TIME L and TIME R become PITCH L and PITCH R (in semitones from where it was caught): half the
   time is an octave up, double an octave down. With DLY SYNC on the pitch moves in intervals (1/8 to 1/8T: a fifth up).
   Let go, and the delay goes on at the TIME the knobs say.
-- **PING PONG**: the same with its one TIME; and a **DRFT** knob (K3), frozen or not: a slow random wander of the pitch,
+- **TAPE**, **PING PONG**: the same with their one TIME; and a **DRFT** knob (K3), frozen or not: a slow random wander of the pitch,
   OFF up to 200 cents either way. It needs no modulator.
 
-By modulation: **all four TIME effects** have **DRFT** as a destination on the LFO1, LFO2, LFO3, EG1 and EG2 DEST pages. On DELAY and
-PING PONG it bends the pitch, frozen or not, up to +-24 semitones (on PING PONG it adds to the DRFT knob); on the reverbs it makes
+By modulation: **all the TIME effects** have **DRFT** as a destination on the LFO1, LFO2, LFO3, EG1 and EG2 DEST pages. On DELAY, TAPE and
+PING PONG it bends the pitch, frozen or not, up to +-24 semitones (on TAPE and PING PONG it adds to the DRFT knob); on the reverbs it makes
 the tail drift (LARGE REV: left and right against each other; SOFT REV: together). The reverbs have no knob for it. Nothing
 moves on the TIME page while DRFT is modulated: it is seen on the DEST pages.
 

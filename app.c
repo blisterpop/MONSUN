@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x37525053u            /* "SPR7" (SPIRAL: not MONSUN's settings; was SPR5 before DRFT) */
-#define BANK_MAGIC 0x48525053u           /* "SPRH" (DRFT in; was SPRF) */
+#define SET_MAGIC 0x38525053u            /* "SPR8" (SPIRAL: not MONSUN's settings; was SPR5 before DRFT) */
+#define BANK_MAGIC 0x49525053u           /* "SPRI" (DRFT in; was SPRF) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -333,8 +333,9 @@ static kdef kdef_of(int k)
             d.kind = K_NONE;
         return d;
     }
-    if (ui.page == PG_FX3 && k == 2 && mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]) == X3_PING) {
-        d.kind = K_PARAM;                /* SPIRALED: PING PONG has one TIME: K3 is its DRFT */
+    if (ui.page == PG_FX3 && k == 2 && (mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]) == X3_PING
+                                        || mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]) == X3_TAPE)) {
+        d.kind = K_PARAM;                /* SPIRALED: PING PONG and TAPE have one TIME: K3 is their DRFT */
         d.id = P_X3DRFT;
         return d;
     }
@@ -377,10 +378,10 @@ static const char *knob_label(kdef d)
         if (d.id == P_X3P1 || d.id == P_X3P2) {
             int t = mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]);
             if (fz_speed(d.id) > 0.0f && (t == X3_DELAY || d.id == P_X3P1))   /* SPIRALED */
-                return t == X3_PING ? "PITCH" : d.id == P_X3P1 ? "PITCH L" : "PITCH R";
+                return t != X3_DELAY ? "PITCH" : d.id == P_X3P1 ? "PITCH L" : "PITCH R";
             if (t == X3_DELAY)
                 return d.id == P_X3P1 ? "TIME L" : "TIME R";
-            if (t == X3_PING)
+            if (t == X3_PING || t == X3_TAPE)
                 return d.id == P_X3P1 ? "TIME" : "-";
             return d.id == P_X3P1 ? "PRE" : "SIZE";
         }
@@ -394,7 +395,7 @@ static const char *knob_label(kdef d)
             if (d.id == P_X2WIDTH)
                 return "MOD WIDTH";
             if (d.id == P_X2FEED)
-                return "MOD FEED";
+                return mn_list_index(P_X2TYPE, edit.p[P_X2TYPE]) >= X2_TREM ? "MOD LOFI" : "MOD FEED";
             if (d.id == P_X3FEED)
                 return "TIME FEED";
             if (d.id == P_X3DAMP)
@@ -567,6 +568,18 @@ static void val_text(kdef d, char *t)
                 ms_text(mn_glide_ms(v), t);
             return;
         case P_TRACK: int_text(v * 200 / 127, t); text_cat(t, "%"); return;
+        case P_X2SPD: {                  /* SPIRALED: 0.01 .. 20 Hz */
+            float hz = mn_mod_spd(v);
+            int c100 = (int)(hz * 100.0f + 0.5f);
+            if (hz >= 0.995f) {
+                hz_text(hz, t);
+                return;
+            }
+            text_cat(t, c100 < 10 ? "0.0" : "0.");
+            int_text(c100, t + txt_len(t));
+            text_cat(t, "HZ");
+            return;
+        }
         case P_X3DRFT:                   /* SPIRALED: how far it wanders, in cents */
             if (!v)
                 text_cat(t, "OFF");
@@ -578,7 +591,7 @@ static void val_text(kdef d, char *t)
         case P_X3P1:
         case P_X3P2: {
             int ty = mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]);
-            if (ty == X3_PING && id == P_X3P2) {
+            if ((ty == X3_PING || ty == X3_TAPE) && id == P_X3P2) {
                 text_cat(t, "-");
                 return;
             }
@@ -588,6 +601,13 @@ static void val_text(kdef d, char *t)
                     text_cat(t, "+");
                 dec1_text(s, t + txt_len(t));
                 text_cat(t, "ST");
+                return;
+            }
+            if (ty == X3_TAPE) {         /* SPIRALED: its own, longer times */
+                if (edit.p[P_X3SYNC] >= 64)
+                    text_cat(t, MN_TAPE_NAME[mn_tape_div(&eng, v)]);
+                else
+                    ms_text(mn_tape_ms(v), t);
                 return;
             }
             if (ty <= X3_PING) {
@@ -1482,7 +1502,7 @@ static void oled_dest(int m, const char *who, const char *right)
     char t[28] = "";
     int i, modp = ui.dest[m] >= MN_NDEST_MAIN, i0 = modp ? MN_NDEST_MAIN : 0, i1 = modp ? MN_NDEST : MN_NDEST_MAIN;
     for (i = i0; i < i1; i++) {
-        int j = modp ? (i - i0) % 3 * 2 + (i - i0) / 3 : i;   /* MOD: RATEs on the left, LVLs on the right */
+        int j = modp ? i == D_X2S ? 6 : (i - i0) % 3 * 2 + (i - i0) / 3 : i;   /* MOD: RATEs on the left, LVLs on the right */
         int v = edit.lvl[m][i], sel = i == ui.dest[m];
         int32_t x = 12 + (j % 2) * 112, y = 20 + (j / 2) * (modp ? 16 : 10), w = (v - 64) * (modp ? 20 : 32) / 63;
         col3 c = sel ? yel : teal;
