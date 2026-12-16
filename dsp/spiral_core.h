@@ -84,6 +84,7 @@ extern const char *const MN_FT_NAME[MN_NFT];
 /* die Ziele der Modulatoren (wie am Typhon; die drei letzten sind dort frei wählbar) */
 enum { D_CV, D_CV1, D_WAVE, D_CUT, D_VCA, D_FX1, D_FFM, D_FX2, D_FX3, D_RES, D_EGL, D_HPF,
        D_COL,      /* SPIRALED: COLOR (CV2, MONSUN's VCO 2 pitch, removed: the Spiral voice has no second VCO) */
+       D_DRFT,     /* SPIRALED: FX3 DRIFT: the delays' pitch (frozen or not), the reverbs' tail */
        D_M1R, D_M2R, D_M3R, D_M1L, D_M2L, D_M3L,   /* SPIRALED: the modulators' RATE and LVL, so they modulate each other */
        MN_NDEST };
 #define MN_NDEST_MAIN D_M1R
@@ -154,6 +155,14 @@ typedef struct {
     float *comb[12], *ap[8], cf[12];     /* Kämme 0..5 links, 6..11 rechts; Allpässe 0..3 links, 4..7 rechts */
     int clen[12], cpos[12], alen[8], apos[8];
     float rdh, rdh2;
+    /* SPIRALED: FREEZE on the delays: the loop stands still in dl/dr and is played at any speed. [0] left, [1] right */
+    int fz_on, fz_sync, fz_swap[2];      /* fz_swap: PING PONG's sides change places each time round */
+    float fz_start[2], fz_len[2], fz_x[2], fz_ph[2], fz_rate[2], fz_ref[2], fz_knob[2];
+    float y_last[2], y_dc[2], w_dc[2];   /* no clicks at FREEZE on / off: the jump, fading */
+    int w_rel;
+    /* SPIRALED: DRFT on the reverbs: the tail through a short moving delay (in dr, which rests) */
+    int rd_pos, rd_fill;
+    float rd_l, rd_r;
     int ready;
 } mn_fx;
 
@@ -201,6 +210,7 @@ typedef struct {
     mn_mod mod[3];
     float mmd[6];                        /* SPIRALED: M1..M3 RATE/LVL from the last pass (modulators reading each other) */
     float md[MN_NDEST];                  /* die Summe zu jedem Ziel, jetzt */
+    float drift_w;                       /* SPIRALED: how far DRFT can reach (the levels to it, summed) */
     /* umgerechnet */
     float u_cut, u_res, u_egl, u_track, u_ffm, u_vco, u_vca, u_velcut, u_velvca;
     float u_glide, u_hp, u_hpq, u_width, u_wmake;  /* u_width: SPIRALED: the high pass = CUTOFF x this (0: off) */
@@ -232,6 +242,7 @@ void mn_freeze(mn_engine *e, int on);    /* SPIRALED: FX3 (delay / reverb) holds
 void mn_hold(mn_engine *e, int on);      /* SPIRALED: latch: released notes keep sounding until a new note or HOLD off */
 void mn_bend(mn_engine *e, int v14);     /* 0..16383, 8192 Mitte */
 
+float mn_frozen_rate(const mn_engine *e, int side);   /* SPIRALED: the frozen delay's speed by its TIME knob (1 = as caught), 0: none */
 float mn_bpm(const mn_engine *e);
 float mn_mod_out(const mn_engine *e, int m);   /* für die Anzeige: -1..1 */
 int mn_mod_step(const mn_engine *e, int m);

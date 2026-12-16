@@ -14,10 +14,10 @@ const char *const MN_X2_NAME[MN_NX2] = {"CHORUS", "ENSEMBLE", "FLANGER"};
 const char *const MN_X3_NAME[MN_NX3] = {"DELAY", "PING PONG", "LARGE REV", "SOFT REV"};
 const char *const MN_FT_NAME[MN_NFT] = {"LADD", "MS", "VARI", "DIODE"};   /* SPIRALED (names: Jimmy, 13 Dec 2026) */
 const char *const MN_DEST_NAME[MN_NDEST] = {"CV", "CV1", "WAV", "CUT", "VCA", "FX1", "FFM", "FX2", "FX3",
-                                            "RES", "EGL", "HPF", "COL", "M1RT", "M2RT", "M3RT", "M1LV", "M2LV", "M3LV"};
+                                            "RES", "EGL", "HPF", "COL", "DRFT", "M1RT", "M2RT", "M3RT", "M1LV", "M2LV", "M3LV"};
 const char *const MN_DEST_LONG[MN_NDEST] = {"PITCH", "VCO 1 PITCH", "WAVE", "CUTOFF", "VCA",
                                             "FX1 MIX", "FILTER FM", "FX2 MIX", "FX3 MIX", "RESONANCE",
-                                            "EG LEVEL", "HIGH PASS", "COLOR", "M1 RATE", "M2 RATE", "M3 RATE",
+                                            "EG LEVEL", "HIGH PASS", "COLOR", "FX3 DRIFT", "M1 RATE", "M2 RATE", "M3 RATE",
                                             "M1 LEVEL", "M2 LEVEL", "M3 LEVEL"};
 const char *const MN_DIV_NAME[MN_NDIV] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/4T",
                                           "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64", "1/128"};

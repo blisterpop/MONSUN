@@ -67,7 +67,7 @@ shows **ECO**.
 ## The modulators
 
 Three, M1 to M3: each has one source, and its own level to each of 19 destinations at once: the sound (CV, CV1,
-WAV, CUT, VCA, FX1, FFM, FX2, FX3, RES, EGL, HPF, COL) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV).
+WAV, CUT, VCA, FX1, FFM, FX2, FX3, RES, EGL, HPF, COL, DRFT) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV).
 WAV moves BLEND. CV moves the whole pitch (the filter's key tracking follows); CV1 only the Spiral's (the filter
 stays). COL moves COLOR by up to ±8 dB, on top of the knob (not on MS). Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
 it up or slows it down by up to 4 octaves (ENV: its times); its **LV** destination turns its output from nothing to
@@ -102,6 +102,11 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 - **FX2** CHORUS, ENSEMBLE, FLANGER: DEPTH, SPD, MIX; WIDTH and FEED on FX MORE
 - **FX3** DELAY (left and right times), PING PONG, LARGE REV, SOFT REV (PRE, SIZE): MIX; FEED and DAMP (- low-pass,
   + high-pass) on FX MORE. Delay times are free or in tempo (DLY SYNC: 1/2 .. 1/128), up to 1 s.
+  - **FREEZE** (PLAY) holds for good. On the delays the held echoes are a loop and the TIME knobs become its PITCH, speed and
+    pitch together: half the TIME is an octave up, double an octave down. DELAY: left and right apart. With DLY SYNC on the
+    pitch moves in intervals (1/8 to 1/8T a fifth up). Let go, and the delay goes on at the TIME the knobs say.
+  - **DRFT**, a destination for M1..M3, EG1 and EG2: bends the delays' pitch (frozen or not, up to +-24 semitones), and lets
+    the reverbs' tail drift (LARGE REV: left and right against each other; SOFT REV: together). At 0 it does nothing.
 
 ## Pages
 

@@ -444,10 +444,13 @@ static void voice_update(mn_engine *e)
     for (m = 0; m < MN_NSRC; m++)        /* (SPIRALED: + EG1, EG2) */
         for (d = 0; d < MN_NDEST; d++) {
             float l = bipn(e->pt->lvl[m][d]);
-            if (d <= D_CV1)                  /* Tonhöhe: fein um 0 (Vibrato), bis ±24 Halbtöne am Rand */
+            if (d <= D_CV1 || d == D_DRFT)   /* Tonhöhe: fein um 0 (Vibrato), bis ±24 Halbtöne am Rand (SPIRALED: + DRFT) */
                 l = l * mn_abs(l);
             e->lvl[m][d] = l;
         }
+    e->drift_w = 0.0f;                   /* SPIRALED */
+    for (m = 0; m < MN_NSRC; m++)
+        e->drift_w += mn_abs(e->lvl[m][D_DRFT]);
     e->dirty = 0;
 }
 

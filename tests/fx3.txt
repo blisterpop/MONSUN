@@ -1,0 +1,40 @@
+# SPIRALED FX3: FREEZE holds the delays' loop, the TIME knobs are its pitch; DRFT as a destination
+wait 2600
+tap FX
+wait 30
+tap FX
+wait 30
+tap FX
+wait 30
+expect page 14
+turn K4 60
+wait 30
+key 7 down 100
+wait 300
+key 7 up
+wait 100
+shot fx3_delay.png
+press PLAY
+wait 600
+release PLAY
+wait 100
+expect freeze 1
+turn K2 -19
+turn K3 19
+wait 1400
+shot fx3_frozen.png
+tap PLAY
+wait 1300
+expect freeze 0
+shot fx3_after.png
+# M1 DEST: DRFT, the last of the first panel
+tap LFO
+wait 30
+tap LFO
+wait 30
+turn K1 13
+wait 30
+expect dest 13
+turn K2 30
+wait 1300
+shot fx3_drft.png

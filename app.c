@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x35525053u            /* "SPR5" (SPIRAL: not MONSUN's settings; was SPR4 before MS WIDTH) */
-#define BANK_MAGIC 0x46525053u           /* "SPRF" (MS WIDTH in; was SPRE) */
+#define SET_MAGIC 0x36525053u            /* "SPR6" (SPIRAL: not MONSUN's settings; was SPR5 before DRFT) */
+#define BANK_MAGIC 0x47525053u           /* "SPRG" (DRFT in; was SPRF) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -361,12 +361,18 @@ static kdef kdef_of(int k)
 }
 
 /* der Name eines Reglers (die FX3-Regler heißen je nach Typ anders) */
+static float fz_speed(int id)            /* SPIRALED: a frozen delay's TIME knob is its pitch: the speed, 0: not now */
+{
+    return ui.freeze && mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]) <= X3_PING ? mn_frozen_rate(&eng, id == P_X3P2) : 0.0f;
+}
 static const char *knob_label(kdef d)
 {
     switch (d.kind) {
     case K_PARAM:
         if (d.id == P_X3P1 || d.id == P_X3P2) {
             int t = mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]);
+            if (fz_speed(d.id) > 0.0f && (t == X3_DELAY || d.id == P_X3P1))   /* SPIRALED */
+                return t == X3_PING ? "PITCH" : d.id == P_X3P1 ? "PITCH L" : "PITCH R";
             if (t == X3_DELAY)
                 return d.id == P_X3P1 ? "TIME L" : "TIME R";
             if (t == X3_PING)
@@ -563,6 +569,14 @@ static void val_text(kdef d, char *t)
                 text_cat(t, "-");
                 return;
             }
+            if (fz_speed(id) > 0.0f) {   /* SPIRALED: frozen: in semitones from where it was caught */
+                float s = 12.0f * fm_log2f(fz_speed(id));
+                if (s > 0.04f)
+                    text_cat(t, "+");
+                dec1_text(s, t + txt_len(t));
+                text_cat(t, "ST");
+                return;
+            }
             if (ty <= X3_PING) {
                 if (edit.p[P_X3SYNC] >= 64)
                     text_cat(t, MN_DIV_NAME[5 + (v * (MN_NDIV - 6) + 63) / 127]);
@@ -591,7 +605,7 @@ static void val_text(kdef d, char *t)
     case K_LVL: {
         int dd = ui.dest[d.id];
         float b = ((float)v - 64.0f) / 63.0f;
-        if (dd <= D_CV1) {               /* Tonhöhe in Halbtönen */
+        if (dd <= D_CV1 || (dd == D_DRFT && mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]) <= X3_PING)) {   /* Tonhöhe in Halbtönen (SPIRALED: + DRFT on the delays) */
             float s = b * (b < 0.0f ? -b : b) * 24.0f;
             if (s > 0.04f)
                 text_cat(t, "+");
