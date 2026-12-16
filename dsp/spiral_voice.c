@@ -359,7 +359,7 @@ static float color_run(mn_engine *e, float x)
 static void color_block(mn_engine *e, float mdc)
 {
     float db = mn_clamp(e->u_coldb + mdc * 8.0f, -8.0f, 8.0f);
-    int on = e->u_colok && mn_abs(db) > 0.01f;
+    int on = mn_abs(db) > 0.01f;
     if (on && db != e->col_db) {
         /* the two bands overlap and take back a little of each other: driven harder so that 2 kHz and 4 kHz
          * really land at -db / +db (measured: x1.925 at 1 dB .. x1.939 at 8 dB) */
@@ -420,15 +420,19 @@ static void voice_update(mn_engine *e)
         e->u_bassf = mn_bassf(p[P_FBASS]);
         e->u_bite = nrm(p[P_FBITE]);
         e->u_morph = nrm(p[P_FMORPH]);
-        {   /* SPIRALED: COLOR (the knob, in dB); MS keeps BITE on that knob, so COLOR stays out there */
+        {   /* SPIRALED: COLOR (the knob, in dB) */
             int v = p[P_FCOLOR];
             e->u_coldb = v > 64 ? (float)(v - 64) * (8.0f / 63.0f) : (float)(v - 64) * (8.0f / 64.0f);
-            e->u_colok = ft != FT_MS20;
             e->col_db = 99.0f;           /* coefficients again at the next block */
         }
     }
     e->u_hp = p[P_HPCUT] ? 0.01f + nrm(p[P_HPCUT]) * 10.0f : 0.0f;    /* 0: aus; sonst 20 Hz * 2^u (bis 7 kHz) */
     e->u_hpq = nrm(p[P_HPRES]);
+    e->u_width = p[P_FWIDTH] ? mn_exp2(-mn_width_oct(p[P_FWIDTH])) : 0.0f;
+    {   /* a narrow band is quieter: up to 9 dB given back, less with resonance (measured), in octaves of gain */
+        float w = p[P_FWIDTH] ? 1.0f - mn_width_oct(p[P_FWIDTH]) * 0.2f : 0.0f;
+        e->u_wmake = 1.5f * w * w * (1.0f - 0.7f * e->u_hpq);
+    }
     adsr_set(&e->fe, p[P_FA], p[P_FD], p[P_FS], p[P_FR], time_scale(bipn(p[P_FTIME])), e->sr);
     adsr_set(&e->ae, p[P_AA], p[P_AD], p[P_AS], p[P_AR], time_scale(bipn(p[P_ATIME])), e->sr);
     e->fe.loop_n = (int)(mn_loop_ms(p[P_E1LOOP]) * 0.001f * e->sr);   /* SPIRALED: LOOP (0: off) */
@@ -490,7 +494,7 @@ static void voice_render(mn_engine *e, float *out, int n)
         int j, c = n - i < 8 ? n - i : 8;
         const float *md = e->md;
         float pitch, f1, cut, res, ffm, amp_base, velg, egl, comp = 1.0f, g = 0.0f, k = 0.0f;
-        float mixg, r2 = 2.0f, inv = 1.0f, gh = 0.0f, kh = 0.0f, drv = e->u_drive, outg;
+        float mixg, r2 = 2.0f, inv = 1.0f, gh = 0.0f, kh = 0.0f, hpf = 0.0f, drv = e->u_drive, outg;
         int ft = e->u_ftype, hp_on = 0;
         mods_run(e, c);
         color_block(e, md[D_COL]);       /* SPIRALED: COLOR, knob + COL */
@@ -526,14 +530,19 @@ static void voice_render(mn_engine *e, float *out, int n)
             float ho = mn_clamp(e->u_hp + md[D_HPF] * 5.0f, 0.0f, 10.0f);
             if (ho > 0.0f) {
                 hp_on = 1;
-                gh = tpt_g(mn_clamp(20.0f * mn_exp2(ho), 20.0f, fmax) / (e->sr * (float)os));
-                kh = 2.15f * e->u_hpq;
+                hpf = mn_clamp(20.0f * mn_exp2(ho), 20.0f, fmax);
+                gh = tpt_g(hpf / (e->sr * (float)os));
             }
         }
+        if (ft == FT_MS20 && e->u_width > 0.0f)   /* SPIRALED: WIDTH: the high pass follows the cutoff (below) */
+            hp_on = 1;
+        kh = 2.15f * e->u_hpq;
         /* each filter's loudness, so that switching keeps the level (measured, see the Phase 3 log); DRIVE above x1
          * is given back halfway */
         outg = ft == FT_LADDER ? 1.0f : ft == FT_MS20 ? FT_GAIN_MS20 : ft == FT_SVF ? FT_GAIN_SVF : FT_GAIN_DIODE;
         outg *= e->u_dmake;
+        if (ft == FT_MS20)
+            outg *= mn_exp2(e->u_wmake * (1.0f - 0.6f * res));
         amp_base = e->u_vca * 1.15f;
         for (j = 0; j < c; j++) {
             float fe = adsr_run(&e->fe), ae = adsr_run(&e->ae), amp, y = 0.0f, ya = 0.0f;
@@ -555,6 +564,10 @@ static void voice_render(mn_engine *e, float *out, int n)
                 switch (ft) {
                 case FT_MS20:
                     g = tpt_g(fc / (e->sr * (float)os));
+                    if (e->u_width > 0.0f) {   /* WIDTH: below the cutoff, with all that moves it; never under HP CUT */
+                        float h = fc * e->u_width;
+                        gh = tpt_g((h > hpf ? h : hpf) / (e->sr * (float)os));
+                    }
                     k = 2.15f * res;     /* oscillates from about 93 % RESONANCE */
                     comp = 1.0f;
                     break;

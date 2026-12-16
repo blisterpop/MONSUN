@@ -45,12 +45,14 @@ enum {
     P_FTYPE, P_FDRIVE, P_FSLOPE, P_FBASS, P_FBITE, P_FMORPH,
     /* SPIRALED (phase 3b): each modulator's JITT/SMTH knob (64 = neither; left jitter, right smooth) */
     P_M1JS, P_M2JS, P_M3JS,
-    /* SPIRALED: COLOR, a 2-band tilt after the filter (2 kHz / 4 kHz, ±8 dB); not on MS */
+    /* SPIRALED: COLOR, a 2-band tilt after the filter (2 kHz / 4 kHz, ±8 dB) */
     P_FCOLOR,
     /* SPIRALED (controls batch): SUB (center off; right a sine, left a square, an octave down), EG1/EG2 LOOP
      * (0 off, else the time after which the EG starts again while the key is held), EG1/EG2 VEL (how much velocity
      * scales the EG as a modulation source), DIODE ASYM (lopsided saturation into the diode filter) */
     P_SUB, P_E1LOOP, P_E2LOOP, P_E1VEL, P_E2VEL, P_FASYM,
+    /* SPIRALED: MS WIDTH: 0 off, else its high pass follows CUTOFF from 5 octaves below up to it */
+    P_FWIDTH,
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -187,7 +189,7 @@ typedef struct {
     float u_drive, u_dmake, u_slope, u_bassf, u_bite, u_morph;
     float u_sub, sub_ph, u_asym, asym_dc, u_e1vel, u_e2vel;   /* SPIRALED: SUB, DIODE ASYM, EG VEL */
     int freeze;                          /* SPIRALED: FREEZE (PLAY): FX3 holds what it has */
-    int col_on, u_colok;                 /* SPIRALED: COLOR (two peaking biquads, 2 kHz and 4 kHz) */
+    int col_on;                          /* SPIRALED: COLOR (two peaking biquads, 2 kHz and 4 kHz) */
     float col_c[2][5], col_z[2][2], u_coldb, col_db;
     mn_adsr fe, ae;
     float hb[46];
@@ -201,7 +203,7 @@ typedef struct {
     float md[MN_NDEST];                  /* die Summe zu jedem Ziel, jetzt */
     /* umgerechnet */
     float u_cut, u_res, u_egl, u_track, u_ffm, u_vco, u_vca, u_velcut, u_velvca;
-    float u_glide, u_hp, u_hpq;
+    float u_glide, u_hp, u_hpq, u_width, u_wmake;  /* u_width: SPIRALED: the high pass = CUTOFF x this (0: off) */
     int legato, auto_glide;
     float lvl[MN_NSRC][MN_NDEST];
     /* der Takt (SPIRAL: no sequencer; the tempo is TEMPO or incoming MIDI clock) */
@@ -244,6 +246,7 @@ float mn_warp_hz(int v);
 float mn_juice(int v);
 float mn_drive(int v);                  /* SPIRALED */
 float mn_bassf(int v);
+float mn_width_oct(int v);               /* SPIRALED: MS WIDTH in octaves (v 1..127; 0 = off) */
 float mn_loop_ms(int v);                 /* SPIRALED: EG LOOP, 0 = off */
 int mn_list_index(int id, int v);        /* MK_LIST: welcher Eintrag */
 int mn_list_value(int id, int idx);      /* der Bytewert eines Eintrags */

@@ -1,4 +1,4 @@
-# SPIRALED: COLOR, CHARACTER K4 on LADD, VARI, DIODE (MS keeps BITE there); MIDI: CC 117
+# SPIRALED: COLOR, CHARACTER K4 on every filter; MIDI: CC 117
 wait 2600
 tap SEL
 wait 30
@@ -21,8 +21,11 @@ wait 60
 expect p81 42
 turn K4 10
 wait 30
+expect p90 34
+shot color_ms.png
+turn K4 -10
+wait 30
 expect p90 4
-shot color_ms_bite.png
 turn ALGO 1
 wait 60
 expect p81 85
