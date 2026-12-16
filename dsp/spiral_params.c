@@ -79,7 +79,7 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"Mod Type", "TYPE", 0, MK_LIST, MN_NX2, MN_X2_NAME},
     {"Mod Depth", "DEPTH", 60, MK_UNI, 0, 0},
     {"Mod Speed", "SPD", 40, MK_UNI, 0, 0},
-    {"Mod Width", "WIDTH", 127, MK_UNI, 0, 0},
+    {"Mod Width", "WIDTH", 64, MK_UNI, 0, 0},
     {"Mod Feedback", "FEED", 64, MK_BIP, 0, 0},
     {"Mod Mix", "MIX", 0, MK_UNI, 0, 0},
     {"Time Type", "TYPE", 2, MK_LIST, MN_NX3, MN_X3_NAME},
