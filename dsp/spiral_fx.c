@@ -285,6 +285,28 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         lpc = mn_clamp(1.0f + damp * 0.94f, 0.06f, 1.0f);
     if (damp > 0.02f)
         hpc = mn_clamp(2.0f * MN_PI * 20.0f * mn_exp2(damp * 7.0f) / sr, 0.0f, 0.5f);
+    if (f->kind != 1 + rev) {            /* SPIRALED: from a delay to a reverb or back: they share memory, so it starts empty */
+        if (f->kind) {
+            if (e->freeze) {             /* nothing there to hold: FREEZE lets go */
+                e->freeze = 0;
+                e->fz_drop = 1;
+            }
+            if (rev)
+                for (c = 0; c < MN_REV_FLOATS; c++)
+                    f->comb[0][c] = 0.0f;
+            for (c = 0; c < 12; c++)
+                f->cf[c] = 0.0f;
+            for (c = 0; c < MN_DLY_FRAMES; c++)
+                f->dl[c] = f->dr[c] = 0;
+            f->dfl = f->dfr = f->dhl = f->dhr = f->rdh = f->rdh2 = 0.0f;
+            f->dsl = f->dsr = 0.0f;
+            f->fz_on = f->w_rel = 0;
+            f->w_dc[0] = f->w_dc[1] = 0.0f;
+            f->y_dc[0] = f->y_last[0];   /* what sounded last fades within a few ms */
+            f->y_dc[1] = f->y_last[1];
+        }
+        f->kind = 1 + rev;
+    }
     if (!rev) {
         f->rd_fill = 0;                  /* SPIRALED: the delays use DRFT's memory */
         f->rd_l = f->rd_r = 0.0f;
@@ -490,6 +512,12 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
                     if (e->drift_w <= 0.0f && f->rd_l < 0.01f && f->rd_r < 0.01f)
                         f->rd_fill = 0;  /* back at no delay: off */
                 }
+                for (c = 0; c < 2; c++)      /* SPIRALED: the last of a delay that was here */
+                    f->y_dc[c] = mn_abs(f->y_dc[c]) < 1e-5f ? 0.0f : f->y_dc[c] * 0.985f;
+                wl += f->y_dc[0];
+                wr += f->y_dc[1];
+                f->y_last[0] = wl;
+                f->y_last[1] = wr;
                 L += (wl - L) * mix3 * 0.5f + wl * mix3 * 0.5f;
                 R += (wr - R) * mix3 * 0.5f + wr * mix3 * 0.5f;
             }

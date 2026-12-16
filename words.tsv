@@ -32,12 +32,10 @@ WNDR	wander
 JITT	jitter
 SMTH	smooth
 JITT/SMTH	jitter smooth
-M1RT	M 1 rate
-M2RT	M 2 rate
-M3RT	M 3 rate
-M1LV	M 1 level
-M2LV	M 2 level
-M3LV	M 3 level
+LFO1	L F O 1
+LFO2	L F O 2
+LFO3	L F O 3
+LVL	level
 EG1	E G 1
 EG2	E G 2
 (FILT)	filter

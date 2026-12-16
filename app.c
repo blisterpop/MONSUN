@@ -8,7 +8,7 @@
  *   HOME       CHARACTER (the filter's knobs), SPIRAL (BLEND, JUICE, SPIN, WARP), SPIRAL 2 (EG TIMES, VCO LVL)
  *   SEL        FILTER: CUTOFF, RESON, EG LEVEL, HP CUT
  *   ENV        FILTER EG (A D S R), nochmal: AMP EG
- *   LFO        M1, M1 ZIELE (+ STEP RATE), M2, M2 ZIELE, M3, M3 ZIELE (nacheinander)
+ *   LFO        LFO1 (were M1..M3), LFO1 ZIELE (+ STEP RATE), LFO2, LFO2 ZIELE, LFO3, LFO3 ZIELE (nacheinander)
  *   EDIT       SET: GLIDE, VCO LVL, VCF TRACK, VCF FFM; nochmal: VCA LVL, LEGATO, GLIDE MODE, HP RES
  *   FX         DIRT, MOD, TIME (were FX1..FX3), FX MORE (nacheinander)
  *   GLO        TEMPO, VEL>CUT, VEL>VCA, DELAY SYNC; nochmal: die globalen Einstellungen
@@ -134,8 +134,8 @@ static void e_alloff(void)
 enum { PG_MAIN, PG_FILTER, PG_FENV, PG_AENV, PG_M1, PG_M1D, PG_M2, PG_M2D, PG_M3, PG_M3D, PG_SET1, PG_SET2,
        PG_FX1, PG_FX2, PG_FX3, PG_FXP, PG_GLO1, PG_GLO2, PG_MAIN2, PG_FCHAR, PG_E1D, PG_E2D, PG_FILT2, NPAGES };
 /* HOME: PG_FCHAR (CHARACTER, by the filter; the first page), PG_MAIN (SPIRAL), PG_MAIN2 (SPIRAL 2); PG_E1D/PG_E2D: SPIRALED's EG1/EG2 DEST */
-static const char *const PAGE_NAME[NPAGES] = {"SPIRAL", "FILTER", "EG1 (FILT)", "EG2 (AMP)", "M1", "M1 DEST", "M2",
-                                              "M2 DEST", "M3", "M3 DEST", "SET", "SET 2", "DIRT", "MOD",
+static const char *const PAGE_NAME[NPAGES] = {"SPIRAL", "FILTER", "EG1 (FILT)", "EG2 (AMP)", "LFO1", "LFO1 DEST", "LFO2",
+                                              "LFO2 DEST", "LFO3", "LFO3 DEST", "SET", "SET 2", "DIRT", "MOD",
                                               "TIME", "FX MORE", "GLOBAL", "SETTINGS",
                                               "SPIRAL 2", "CHARACTER", "EG1 (FILT) DEST", "EG2 (AMP) DEST",
                                               "FILTER 2"};
@@ -904,6 +904,10 @@ static void fast_buttons(void)
         else if (!(b >> B_PLAY & 1u))
             fz = FZ_OFF;
     }
+    if (eng.fz_drop) {                   /* TYPE went between a delay and a reverb */
+        eng.fz_drop = 0;
+        fz = FZ_OFF;
+    }
     if (eng.freeze != (fz != FZ_OFF))
         mn_freeze(&eng, fz != FZ_OFF);
 }
@@ -1480,19 +1484,20 @@ static void oled_dest(int m, const char *who, const char *right)
     for (i = i0; i < i1; i++) {
         int j = modp ? (i - i0) % 3 * 2 + (i - i0) / 3 : i;   /* MOD: RATEs on the left, LVLs on the right */
         int v = edit.lvl[m][i], sel = i == ui.dest[m];
-        int32_t x = 12 + (j % 2) * 112, y = 20 + (j / 2) * (modp ? 16 : 10), w = (v - 64) * 32 / 63;
+        int32_t x = 12 + (j % 2) * 112, y = 20 + (j / 2) * (modp ? 16 : 10), w = (v - 64) * (modp ? 20 : 32) / 63;
         col3 c = sel ? yel : teal;
         cv_text(x, y, &FONT_XS, MN_DEST_NAME[i], sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);
-        px_blend(x + 66, y + 5, rgb3(90, 90, 96), 1.0f);
-        aa_line((float)(x + 34), (float)y + 5.5f, (float)(x + 98), (float)y + 5.5f, rgb3(50, 54, 58), 1.0f);
+        int32_t mid = x + (modp ? 80 : 66), half = modp ? 20 : 32;   /* SPIRALED: LFO1 RATE needs the room */
+        px_blend(mid, y + 5, rgb3(90, 90, 96), 1.0f);
+        aa_line((float)(mid - half), (float)y + 5.5f, (float)(mid + half), (float)y + 5.5f, rgb3(50, 54, 58), 1.0f);
         if (w) {
-            int32_t a0 = w > 0 ? x + 66 : x + 66 + w;
+            int32_t a0 = w > 0 ? mid : mid + w;
             rrect(a0, y + 3, w > 0 ? w : -w, 5, 2.5f, c, mix3(c, rgb3(0, 0, 0), 0.3f), 1.0f);
             bloom((float)(w > 0 ? a0 + w : a0), (float)y + 5.5f, 5.0f, c, sel ? 0.8f : 0.4f);
         }
     }
     text_cat(t, who);
-    text_cat(t, modp ? " DEST MOD" : " DEST");
+    text_cat(t, " DEST");
     oled_title(t, right);
 }
 
@@ -1500,9 +1505,9 @@ static void oled_mod(int m, int dest_page)
 {
     int mode = mode_of(m), i;
     col3 teal = c3(C_TEAL), yel = c3(C_YEL);
-    char t[24] = "M";
-    t[1] = (char)('1' + m);
-    t[2] = 0;
+    char t[24] = "LFO";                  /* SPIRALED (were M1..M3) */
+    t[3] = (char)('1' + m);
+    t[4] = 0;
     if (dest_page) {
         oled_dest(m, t, MN_MODE_NAME[mode]);
         return;

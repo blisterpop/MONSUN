@@ -50,3 +50,34 @@ expect dest 13
 turn K2 30
 wait 1300
 shot fx3_drft.png
+# a frozen delay, then TYPE to a reverb: FREEZE lets go by itself, and PLAY works again
+tap FX
+wait 30
+tap FX
+wait 30
+tap FX
+wait 30
+expect page 14
+turn K1 -1
+wait 30
+press PLAY
+wait 600
+release PLAY
+wait 100
+expect freeze 1
+turn K1 2
+wait 100
+expect freeze 0
+tap PLAY
+wait 50
+expect freeze 0
+tap LFO
+wait 30
+tap LFO
+wait 30
+turn K1 2
+wait 1300
+shot lfo1_mod.png
+tap LFO
+wait 1300
+shot lfo2.png

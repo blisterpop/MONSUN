@@ -167,6 +167,7 @@ typedef struct {
     float rd_l, rd_r;
     /* SPIRALED: PING PONG's DRFT knob: a slow wander of its own */
     float wn_ph, wn_from, wn_to;
+    int kind;                            /* SPIRALED: what ran last: 0 nothing yet, 1 a delay, 2 a reverb */
     uint32_t wn_rs;
     int ready;
 } mn_fx;
@@ -202,6 +203,7 @@ typedef struct {
     int u_ftype;
     float u_drive, u_dmake, u_slope, u_bassf, u_bite, u_morph;
     float u_sub, sub_ph, u_asym, asym_dc, u_e1vel, u_e2vel;   /* SPIRALED: SUB, DIODE ASYM, EG VEL */
+    int fz_drop;                         /* SPIRALED: TYPE went between a delay and a reverb: FREEZE has let go (the app clears it) */
     int freeze;                          /* SPIRALED: FREEZE (PLAY): FX3 holds what it has */
     int col_on;                          /* SPIRALED: COLOR (two peaking biquads, 2 kHz and 4 kHz) */
     float col_c[2][5], col_z[2][2], u_coldb, col_db;

@@ -58,7 +58,7 @@ switched off). The screen shows what 4 kHz gets. The defaults leave the LADD exa
 Two ADSRs: **EG1 (FILT)** moves the cutoff (by EG LEVEL) and **EG2 (AMP)** opens and closes the volume; **EG1 TIME**
 and **EG2 TIME** (SPIRAL 2) scale a whole envelope, up to 10 times slower or 6 times faster. Each also has its own
 **DEST** page (ENV steps through EG1, EG1 DEST, EG2, EG2 DEST) with a level to each of the 20 destinations, like the
-modulators: EG1 can push BLEND as it sweeps the filter, EG2 can speed up M1 with every note. Glide (always, or AUTO: only legato), legato, VCF FFM,
+modulators: EG1 can push BLEND as it sweeps the filter, EG2 can speed up LFO1 with every note. Glide (always, or AUTO: only legato), legato, VCF FFM,
 velocity to cutoff and level.
 
 If the FM-1 runs short of time (the load over 88 % for a second), it drops the filter's oversampling by itself and
@@ -66,11 +66,11 @@ shows **ECO**.
 
 ## The modulators
 
-Three, M1 to M3: each has one source, and its own level to each of 20 destinations at once: the sound (CV, CV1,
-WAV, CUT, VCA, DIRT, FFM, MOD, TIME, RES, EGL, HPF, COL, DRFT) and the modulators themselves (M1RT, M2RT, M3RT, M1LV, M2LV, M3LV). DIRT, MOD and TIME move that effect's MIX.
+Three, LFO1 to LFO3: each has one source, and its own level to each of 20 destinations at once: the sound (CV, CV1,
+WAV, CUT, VCA, DIRT, FFM, MOD, TIME, RES, EGL, HPF, COL, DRFT) and the modulators themselves (LFO1 to LFO3, RATE and LVL). DIRT, MOD and TIME move that effect's MIX.
 WAV moves BLEND. CV moves the whole pitch (the filter's key tracking follows); CV1 only the Spiral's (the filter
 stays). COL moves COLOR by up to ±8 dB, on top of the knob (not on MS). Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
-it up or slows it down by up to 4 octaves (ENV: its times); its **LV** destination turns its output from nothing to
+it up or slows it down by up to 4 octaves (ENV: its times); its **LVL** destination turns its output from nothing to
 double. So one modulator can move another's speed or depth, or its own.
 
 | Mode | K2 | K3 | K4 |
@@ -103,7 +103,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 - **TIME** DELAY (left and right times), PING PONG, LARGE REV, SOFT REV (PRE, SIZE): MIX; FEED and DAMP (- low-pass,
   + high-pass) on FX MORE. Delay times are free or in tempo (DLY SYNC: 1/2 .. 1/128), up to 1 s.
 
-**FREEZE** (PLAY) holds what is in TIME for good, on all four types. A frozen delay is a loop, and its pitch can be moved, speed
+**FREEZE** (PLAY) holds what is in TIME for good, on all four types (changing TYPE between a delay and a reverb lets it go). A frozen delay is a loop, and its pitch can be moved, speed
 and pitch together. By hand:
 
 - **DELAY**: while frozen, TIME L and TIME R become PITCH L and PITCH R (in semitones from where it was caught): half the
@@ -112,7 +112,7 @@ and pitch together. By hand:
 - **PING PONG**: the same with its one TIME; and a **DRFT** knob (K3), frozen or not: a slow random wander of the pitch,
   OFF up to 200 cents either way. It needs no modulator.
 
-By modulation: **all four TIME effects** have **DRFT** as a destination on the M1, M2, M3, EG1 and EG2 DEST pages. On DELAY and
+By modulation: **all four TIME effects** have **DRFT** as a destination on the LFO1, LFO2, LFO3, EG1 and EG2 DEST pages. On DELAY and
 PING PONG it bends the pitch, frozen or not, up to +-24 semitones (on PING PONG it adds to the DRFT knob); on the reverbs it makes
 the tail drift (LARGE REV: left and right against each other; SOFT REV: together). The reverbs have no knob for it. Nothing
 moves on the TIME page while DRFT is modulated: it is seen on the DEST pages.
@@ -128,7 +128,7 @@ moves on the TIME page while DRFT is modulated: it is seen on the DEST pages.
 | SEL again | **FILTER 2** | HP CUT | HP RES | | |
 | ENV | **EG1 (FILT)**, **EG2 (AMP)** | ATTACK | DECAY | SUSTAIN | RELEASE |
 | ENV (after each EG) | **EG1 (FILT) DEST**, **EG2 (AMP) DEST** | DEST | LVL | LOOP (OFF, 50 ms .. 8 s: the EG starts again while the key is held) | VEL (how much velocity scales it as a source; MIDI too) |
-| LFO | **M1**, **M1 DEST**, **M2**, **M2 DEST**, **M3**, **M3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / JITT/SMTH (STEP: RATE) |
+| LFO | **LFO1**, **LFO1 DEST**, **LFO2**, **LFO2 DEST**, **LFO3**, **LFO3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / JITT/SMTH (STEP: RATE) |
 | EDIT | **SET** | GLIDE | SUB (middle off; right a sine, left a square, an octave down) | VCF TRACK | VCF FFM |
 | EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | |
 | FX | **DIRT**, **MOD**, **TIME**, **FX MORE** | TYPE | | | MIX |
@@ -163,9 +163,9 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | FILTER (old CCs kept) | 24 CUTOFF | 25 RESON | 26 EG LEVEL | 27 HP CUT (on FILTER 2) |
 | EG1 (FILT) | 28 | 29 | 30 | 31 |
 | EG2 (AMP) | 32 | 33 | 34 | 35 |
-| M1 | 36 | 37 | 38 | 39 |
-| M2 | 40 | 41 | 42 | 43 |
-| M3 | 44 | 45 | 46 | 47 |
+| LFO1 | 36 | 37 | 38 | 39 |
+| LFO2 | 40 | 41 | 42 | 43 |
+| LFO3 | 44 | 45 | 46 | 47 |
 | SET | 48 | 49 | 50 | 51 |
 | SET 2 | 52 | 53 | 54 | 55 (HP RES, on FILTER 2) |
 | DIRT | 56 | 57 | 58 | 59 |
