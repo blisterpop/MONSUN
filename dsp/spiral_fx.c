@@ -150,6 +150,85 @@ static inline float ring_read(const float *b, int len, int wpos, float d)
     return b[p0] + (b[p1] - b[p0]) * fr;
 }
 
+/* SPIRALED: FREEZE on the delays (after the Digitech PDS 1000's idea: hold the memory, turn its clock).
+ * While frozen nothing is written: the last TIME's worth of echoes is a loop, and the TIME knobs set its speed
+ * (half the TIME: an octave up), DRFT bends it. The loop's end fades into what came just before its start: no click. */
+static float dly_unit(int v, int sync)   /* TIME as a ratio: the free time, or the division (not the tempo) */
+{
+    return sync ? MN_DIV_BEATS[5 + (v * (MN_NDIV - 1 - 5) + 63) / 127] : mn_exp2((float)v / 127.0f * 6.64f);
+}
+
+static void fz_catch(mn_engine *e, int sync, const int *knob)
+{
+    mn_fx *f = &e->fx;
+    int s;
+    for (s = 0; s < 2; s++) {
+        float len = mn_clamp(s ? f->dsr : f->dsl, 16.0f, (float)(MN_DLY_FRAMES - 66));
+        f->fz_len[s] = len;
+        f->fz_start[s] = (float)f->dpos - len;
+        f->fz_x[s] = mn_clamp(len * 0.25f, 4.0f, mn_clamp((float)(MN_DLY_FRAMES - 2) - len, 4.0f, 256.0f));
+        f->fz_ph[s] = 0.0f;
+        f->fz_rate[s] = f->fz_knob[s] = 1.0f;
+        f->fz_ref[s] = dly_unit(knob[s], sync);
+        f->fz_swap[s] = 0;
+        f->y_dc[s] = 0.0f;
+    }
+    f->fz_sync = sync;
+    f->fz_on = 2;                        /* 2: the first sample still has to meet the last one */
+}
+
+static inline float fz_play(mn_fx *f, int s, int ping, float to)
+{
+    const int16_t *b = (s ^ f->fz_swap[s]) ? f->dr : f->dl, *nx = ping ? (b == f->dl ? f->dr : f->dl) : b;
+    float ph = f->fz_ph[s], at = f->fz_start[s] + ph, w = ph - (f->fz_len[s] - f->fz_x[s]);
+    float y = dly_read(b, at);
+    if (w > 0.0f)
+        y += (dly_read(nx, at - f->fz_len[s]) - y) * (w / f->fz_x[s]);
+    f->fz_rate[s] += (to - f->fz_rate[s]) * 0.001f;
+    ph += f->fz_rate[s];
+    while (ph >= f->fz_len[s]) {
+        ph -= f->fz_len[s];
+        if (ping)
+            f->fz_swap[s] ^= 1;
+    }
+    f->fz_ph[s] = ph;
+    return y;
+}
+
+float mn_frozen_rate(const mn_engine *e, int side) { return e->fx.fz_on ? e->fx.fz_knob[side ? 1 : 0] : 0.0f; }
+
+/* SPIRALED: DRFT on the reverbs: one side of the tail, d samples ago (each side has half of dr) */
+#define RD_LEN (MN_DLY_FRAMES / 2)
+static inline float rd_read(const int16_t *b, int pos, float d)
+{
+    int n = (int)d, p0 = pos - n, p1;
+    float fr = d - (float)n;
+    if (p0 < 0)
+        p0 += RD_LEN;
+    p1 = p0 ? p0 - 1 : RD_LEN - 1;
+    return ((float)b[p0] + ((float)b[p1] - (float)b[p0]) * fr) * (1.0f / 8192.0f);
+}
+
+/* SPIRALED: PING PONG's DRFT knob: a slow wander like WNDR's (about 2.5 s from one random point to the next), in octaves */
+static float ping_drift(mn_engine *e, int n)
+{
+    mn_fx *f = &e->fx;
+    int v = e->pt->p[P_X3DRFT];
+    if (!v)
+        return 0.0f;
+    if (!f->wn_rs) {
+        f->wn_rs = 0x51F15EEDu;
+        f->wn_to = wndr_step(0.0f, rnd_bip(&f->wn_rs));
+    }
+    f->wn_ph += (float)n * 0.4f / e->sr;
+    if (f->wn_ph >= 1.0f) {
+        f->wn_ph -= 1.0f;
+        f->wn_from = f->wn_to;
+        f->wn_to = wndr_step(f->wn_to, rnd_bip(&f->wn_rs));
+    }
+    return (f->wn_from + (f->wn_to - f->wn_from) * (0.5f - 0.5f * mn_sin(MN_PI * (0.5f - f->wn_ph)))) * mn_drift_st(v) / 12.0f;
+}
+
 static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
 {
     mn_fx *f = &e->fx;
@@ -183,6 +262,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     int nc = x3 == X3_LARGE ? 6 : 4, na = x3 == X3_LARGE ? 4 : 2;
     float tl = 0.0f, tr = 0.0f, lpc = 1.0f, hpc = 0.0f, rfb = 0.0f, cdamp = 0.2f, size = 1.0f, pre = 0.0f;
     int len[12], c;
+    float fzt[2] = {1.0f, 1.0f}, dro = mn_clamp(md[D_DRFT], -1.0f, 1.0f) * 2.0f, rdt_l = 0.0f, rdt_r = 0.0f;   /* SPIRALED */
     if (!f->ready) {
         for (i = 0; i < n; i++)
             l[i] = r[i] = mn_soft(in[i]);
@@ -205,14 +285,72 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         lpc = mn_clamp(1.0f + damp * 0.94f, 0.06f, 1.0f);
     if (damp > 0.02f)
         hpc = mn_clamp(2.0f * MN_PI * 20.0f * mn_exp2(damp * 7.0f) / sr, 0.0f, 0.5f);
+    if (f->kind != 1 + rev) {            /* SPIRALED: from a delay to a reverb or back: they share memory, so it starts empty */
+        if (f->kind) {
+            if (e->freeze) {             /* nothing there to hold: FREEZE lets go */
+                e->freeze = 0;
+                e->fz_drop = 1;
+            }
+            if (rev)
+                for (c = 0; c < MN_REV_FLOATS; c++)
+                    f->comb[0][c] = 0.0f;
+            for (c = 0; c < 12; c++)
+                f->cf[c] = 0.0f;
+            for (c = 0; c < MN_DLY_FRAMES; c++)
+                f->dl[c] = f->dr[c] = 0;
+            f->dfl = f->dfr = f->dhl = f->dhr = f->rdh = f->rdh2 = 0.0f;
+            f->dsl = f->dsr = 0.0f;
+            f->fz_on = f->w_rel = 0;
+            f->w_dc[0] = f->w_dc[1] = 0.0f;
+            f->y_dc[0] = f->y_last[0];   /* what sounded last fades within a few ms */
+            f->y_dc[1] = f->y_last[1];
+        }
+        f->kind = 1 + rev;
+    }
     if (!rev) {
+        f->rd_fill = 0;                  /* SPIRALED: the delays use DRFT's memory */
+        f->rd_l = f->rd_r = 0.0f;
         tl = dly_samples(e, p[P_X3P1], sync3);
         tr = x3 == X3_DELAY ? dly_samples(e, p[P_X3P2], sync3) : tl;
+        if (x3 == X3_PING)
+            dro += ping_drift(e, n);
+        if (dro != 0.0f) {               /* SPIRALED: DRFT: the echoes' pitch bends as the time moves */
+            float dm = mn_exp2(-dro);
+            tl = mn_clamp(tl * dm, 16.0f, (float)(MN_DLY_FRAMES - 4));
+            tr = mn_clamp(tr * dm, 16.0f, (float)(MN_DLY_FRAMES - 4));
+        }
         if (f->dsl <= 0.0f) {
             f->dsl = tl;
             f->dsr = tr;
         }
+        {   /* SPIRALED: FREEZE: catch the loop, set its speed, let it go */
+            int knob[2] = {p[P_X3P1], x3 == X3_DELAY ? p[P_X3P2] : p[P_X3P1]}, s;
+            if (e->freeze && !f->fz_on)
+                fz_catch(e, sync3, knob);
+            else if (!e->freeze && f->fz_on) {
+                f->fz_on = 0;
+                f->dsl = tl;             /* the echoes go on at the TIME the knobs say now */
+                f->dsr = tr;
+                f->w_rel = 1;
+            }
+            if (f->fz_on)
+                for (s = 0; s < 2; s++) {
+                    float u = dly_unit(knob[s], sync3);
+                    if (f->fz_sync != sync3)    /* DLY SYNC switched meanwhile: the speed stays */
+                        f->fz_ref[s] = f->fz_knob[s] * u;
+                    f->fz_knob[s] = f->fz_ref[s] / u;
+                    fzt[s] = mn_clamp(f->fz_knob[s] * mn_exp2(dro), 0.004f, 64.0f);
+                }
+            f->fz_sync = sync3;
+        }
     } else {
+        f->fz_on = 0;                    /* SPIRALED: the reverbs use the delay's memory: no loop there */
+        f->w_rel = 0;
+        if (e->drift_w > 0.0f) {         /* DRFT: up to 50 ms; LARGE: left and right against each other, SOFT: together */
+            float w = mn_clamp(e->drift_w, 0.0f, 2.0f), m = mn_clamp(md[D_DRFT], -w, w), k = 0.05f * sr;
+            rdt_l = (w - m) * k;
+            rdt_r = (x3 == X3_LARGE ? w + m : w - m) * k;
+        }
         rfb = x3 == X3_LARGE ? 0.72f + 0.27f * nrm(p[P_X3FEED]) : 0.62f + 0.26f * nrm(p[P_X3FEED]);
         cdamp = x3 == X3_LARGE ? 0.2f : 0.4f;
         if (damp < -0.02f)
@@ -226,7 +364,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         fb3 = 1.0f;
         lpc = 1.0f;
         hpc = 0.0f;
-        rfb = 0.998f;
+        rfb = 1.0f;                      /* (was 0.998: the tail faded within a minute) */
         cdamp = 0.0f;
     }
     for (i = 0; i < n; i++) {
@@ -286,7 +424,17 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         if (mix3 > 0.001f) {
             float wl, wr;
             if (!rev) {
-                float yl, yr, il, ir;
+                float yl, yr, il, ir, wa, wb;
+                if (f->fz_on) {          /* SPIRALED: FREEZE: the loop, at its speed; the memory rests */
+                    yl = fz_play(f, 0, x3 == X3_PING, fzt[0]);
+                    yr = fz_play(f, 1, x3 == X3_PING, fzt[1]);
+                    if (f->fz_on == 2) {
+                        f->fz_on = 1;
+                        f->y_dc[0] = f->y_last[0] - yl;
+                        f->y_dc[1] = f->y_last[1] - yr;
+                    }
+                    goto dly_out;
+                }
                 f->dsl += (tl - f->dsl) * 0.0005f;
                 f->dsr += (tr - f->dsr) * 0.0005f;
                 yl = dly_read(f->dl, (float)f->dpos - f->dsl);
@@ -297,16 +445,34 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
                 f->dhr += hpc * (f->dfr - f->dhr);
                 il = f->dfl - f->dhl;
                 ir = f->dfr - f->dhr;
-                float fl = e->freeze ? 0.0f : L, fr = e->freeze ? 0.0f : R;   /* SPIRALED: FREEZE: no new input */
                 if (x3 == X3_DELAY) {
-                    f->dl[f->dpos] = to16(mn_soft(fl + il * fb3));
-                    f->dr[f->dpos] = to16(mn_soft(fr + ir * fb3));
+                    wa = mn_soft(L + il * fb3);
+                    wb = mn_soft(R + ir * fb3);
                 } else {                 /* Ping Pong: links der Eingang und das rechte Echo, rechts das linke */
-                    f->dl[f->dpos] = to16(mn_soft(0.5f * (fl + fr) + ir * fb3));
-                    f->dr[f->dpos] = to16(il);
+                    wa = mn_soft(0.5f * (L + R) + ir * fb3);
+                    wb = il;
                 }
+                if (f->w_rel) {          /* SPIRALED: after FREEZE: new sound joins the old without a jump */
+                    int q = f->dpos ? f->dpos - 1 : MN_DLY_FRAMES - 1;
+                    f->w_rel = 0;
+                    f->w_dc[0] = (float)f->dl[q] * (1.0f / 8192.0f) - wa;
+                    f->w_dc[1] = (float)f->dr[q] * (1.0f / 8192.0f) - wb;
+                    f->y_dc[0] = f->y_last[0] - yl;
+                    f->y_dc[1] = f->y_last[1] - yr;
+                }
+                f->dl[f->dpos] = to16(wa + f->w_dc[0]);
+                f->dr[f->dpos] = to16(wb + f->w_dc[1]);
                 if (++f->dpos >= MN_DLY_FRAMES)
                     f->dpos = 0;
+            dly_out:
+                for (c = 0; c < 2; c++) {    /* SPIRALED: the jumps fade within a few ms */
+                    f->y_dc[c] = mn_abs(f->y_dc[c]) < 1e-5f ? 0.0f : f->y_dc[c] * 0.985f;
+                    f->w_dc[c] = mn_abs(f->w_dc[c]) < 1e-5f ? 0.0f : f->w_dc[c] * 0.985f;
+                }
+                yl += f->y_dc[0];
+                yr += f->y_dc[1];
+                f->y_last[0] = yl;
+                f->y_last[1] = yr;
                 L = L * (1.0f - 0.4f * mix3) + yl * mix3;
                 R = R * (1.0f - 0.4f * mix3) + yr * mix3;
             } else {
@@ -331,6 +497,27 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
                 }
                 wl = sl * (x3 == X3_LARGE ? 0.9f : 1.2f);
                 wr = srr * (x3 == X3_LARGE ? 0.9f : 1.2f);
+                if (e->drift_w > 0.0f || f->rd_fill) {   /* SPIRALED: DRFT (outside the reverb's loop: a frozen tail keeps its level) */
+                    float lim = (float)f->rd_fill;
+                    f->dr[f->rd_pos] = to16(wl);
+                    f->dr[RD_LEN + f->rd_pos] = to16(wr);
+                    f->rd_l += (rdt_l - f->rd_l) * 0.001f;
+                    f->rd_r += (rdt_r - f->rd_r) * 0.001f;
+                    wl = rd_read(f->dr, f->rd_pos, f->rd_l < lim ? f->rd_l : lim);
+                    wr = rd_read(f->dr + RD_LEN, f->rd_pos, f->rd_r < lim ? f->rd_r : lim);
+                    if (++f->rd_pos >= RD_LEN)
+                        f->rd_pos = 0;
+                    if (f->rd_fill < RD_LEN - 2)
+                        f->rd_fill++;
+                    if (e->drift_w <= 0.0f && f->rd_l < 0.01f && f->rd_r < 0.01f)
+                        f->rd_fill = 0;  /* back at no delay: off */
+                }
+                for (c = 0; c < 2; c++)      /* SPIRALED: the last of a delay that was here */
+                    f->y_dc[c] = mn_abs(f->y_dc[c]) < 1e-5f ? 0.0f : f->y_dc[c] * 0.985f;
+                wl += f->y_dc[0];
+                wr += f->y_dc[1];
+                f->y_last[0] = wl;
+                f->y_last[1] = wr;
                 L += (wl - L) * mix3 * 0.5f + wl * mix3 * 0.5f;
                 R += (wr - R) * mix3 * 0.5f + wr * mix3 * 0.5f;
             }
