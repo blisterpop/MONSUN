@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x34525053u            /* "SPR4" (SPIRAL: not MONSUN's settings; was SPR3 before the controls batch) */
-#define BANK_MAGIC 0x45525053u           /* "SPRE" (controls batch: WAVE/TUNE 2 out, SUB, LOOP, VEL, ASYM in; was SPRD) */
+#define SET_MAGIC 0x35525053u            /* "SPR5" (SPIRAL: not MONSUN's settings; was SPR4 before MS WIDTH) */
+#define BANK_MAGIC 0x46525053u           /* "SPRF" (MS WIDTH in; was SPRE) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -324,7 +324,7 @@ static kdef kdef_of(int k)
     kdef d = {K_NONE, 0};
     int m = mod_of_page(ui.page);
     if (ui.page == PG_FCHAR) {           /* SPIRALED: DRIVE, then what this filter type has */
-        static const uint8_t FK[MN_NFT][3] = {{P_FSLOPE, P_FBASS, P_FCOLOR}, {0, 0, P_FBITE},
+        static const uint8_t FK[MN_NFT][3] = {{P_FSLOPE, P_FBASS, P_FCOLOR}, {P_FWIDTH, P_FBITE, P_FCOLOR},
                                               {P_FMORPH, P_FBASS, P_FCOLOR}, {P_FBASS, P_FASYM, P_FCOLOR}};
         int ft = mn_list_index(P_FTYPE, edit.p[P_FTYPE]);
         d.kind = K_PARAM;
@@ -489,6 +489,14 @@ static void val_text(kdef d, char *t)
         case P_FSLOPE: int_text(24 - (v * 12 + 63) / 127, t); text_cat(t, " DB"); return;
         case P_FBASS:
         case P_FBITE: int_text((v * 100 + 63) / 127, t); text_cat(t, "%"); return;
+        case P_FWIDTH:                   /* SPIRALED: how far below CUTOFF the MS's high pass stays */
+            if (!v) {
+                text_cat(t, "OFF");
+                return;
+            }
+            dec1_text(mn_width_oct(v), t);
+            text_cat(t, " OCT");
+            return;
         case P_SUB:                      /* SPIRALED: right a sine, left a square */
             if (v == 64) {
                 text_cat(t, "OFF");
@@ -1319,6 +1327,10 @@ static void oled_filter(void)            /* die Filterkurve, wie sie gerade wirk
     col3 teal = c3(C_TEAL), yel = c3(C_YEL);
     int32_t x, y;
     fc = eng.cut_hz > 0.0f && eng.ae.stage ? sat01(fm_log2f(eng.cut_hz / 20.0f) / 10.0f) : knob;
+    if (ft == FT_MS20 && edit.p[P_FWIDTH]) {   /* SPIRALED: WIDTH: the high pass under the cutoff */
+        float h = sat01(fc - mn_width_oct(edit.p[P_FWIDTH]) / 10.0f);
+        hp = h > hp ? h : hp;
+    }
     oled_grid();
     for (y = 12; y < 90; y += 3)         /* der Regler: gestrichelt */
         px_blend(14 + (int32_t)(knob * 212.0f), y, yel, 0.35f);

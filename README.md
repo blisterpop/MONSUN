@@ -40,16 +40,18 @@ for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay f
 | Filter | What it is | CHARACTER: K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
 | **LADD** | MONSUN's 24 dB ladder low-pass (after Antti Huovilainen): four saturating stages; self-oscillates | DRIVE | SLOPE (24 .. 12 dB) | BASS | COLOR |
-| **MS** | MS-20 style: a 12 dB low-pass whose resonance runs through a clipping feedback path, so it screams near the top; it takes HP CUT / HP RES as its own resonant high-pass in front (which screams too; set them on FILTER 2) | DRIVE | | | BITE |
+| **MS** | MS-20 style: a 12 dB low-pass whose resonance runs through a clipping feedback path, so it screams near the top; it takes HP CUT / HP RES as its own resonant high-pass in front (which screams too; set them on FILTER 2) | DRIVE | WIDTH | BITE | COLOR |
 | **VARI** | A clean 12 dB state-variable filter; never self-oscillates | DRIVE | MORPH (LP, BP, HP) | BASS | COLOR |
 | **DIODE** | A diode ladder, TB-303 style: four stages that load each other, a soft slope and a rounder resonance | DRIVE | BASS | ASYM | COLOR |
 
 **DRIVE** pushes the filter's input (x0.2 .. x5.6, x1 in the middle); below x1 it is cleaner, above rougher, at about
 the same level. **BASS** gives back the low end that resonance takes away. **BITE** makes the MS's clipping harder
-and lopsided. **ASYM** (DIODE) pushes one half of the wave up before the filter (even harmonics; at full, a
+and lopsided. **WIDTH** (MS) brings its high-pass up underneath CUTOFF, from 5 octaves below to right on it (0 at the left: OFF),
+and keeps it there: the knob, envelopes and LFOs then sweep both as one band, narrower to the right. HP RES (FILTER 2) makes
+its lower edge scream too; if HP CUT is higher, HP CUT wins. **ASYM** (DIODE) pushes one half of the wave up before the filter (even harmonics; at full, a
 half-wave rectifier). **COLOR** tilts the top end after the filter, with two wide bands (about two octaves each) at 2 kHz and 4 kHz:
 right raises 4 kHz (up to +8 dB) and lowers 2 kHz by as much, left does the reverse, the middle is flat (FLAT,
-switched off). The screen shows what 4 kHz gets. Not on MS, where K4 is BITE. The defaults leave the LADD exactly as it was.
+switched off). The screen shows what 4 kHz gets. The defaults leave the LADD exactly as it was.
 
 ## Envelopes and the rest
 
@@ -159,8 +161,8 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | SPIRAL 2 | 110 | 111 | 112 | 113 (FILTER, the switcher on the FILTER page) |
 | CHARACTER | 114 (DRIVE) | 115 | 116 | 117 |
 
-CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS, COLOR; MS HP CUT, HP RES, BITE;
-VARI MORPH, (none), COLOR; DIODE BASS, (none), COLOR.
+CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS, COLOR; MS WIDTH, BITE, COLOR;
+VARI MORPH, BASS, COLOR; DIODE BASS, ASYM, COLOR. HP CUT is CC 27, HP RES CC 55.
 
 **PROGRAM CHANGE** 0..15 picks the slot. The pages that only pick (M DEST, EG DEST, GLOBAL, SETTINGS) are left out, so SYNC,
 JITT/SMTH and the STEP RATE have no CC.

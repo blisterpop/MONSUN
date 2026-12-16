@@ -21,9 +21,20 @@ wait 60
 expect p81 42
 shot f_big_ms20.png
 wait 1000
-turn K4 60
+turn K3 60
 wait 30
 expect p85 127
+turn K2 30
+wait 30
+expect p97 90
+key 7 down 100
+wait 400
+shot f_ms_width.png
+key 7 up
+turn K2 -60
+wait 30
+expect p97 0
+shot f_ms_off.png
 # HP CUT / HP RES now on FILTER 2 (SEL twice; page 22): K1 HP CUT, K2 HP RES (the switcher: FILTER K1)
 tap SEL
 wait 30
@@ -79,6 +90,17 @@ expect p82 0
 midi B0 73 7F
 wait 30
 expect p84 127
+# MS: CC 115 = WIDTH, 116 = BITE, 117 = COLOR
+midi B0 71 2A
+wait 30
+expect p81 42
+midi B0 73 40
+midi B0 74 20
+midi B0 75 7F
+wait 30
+expect p97 64
+expect p85 32
+expect p90 127
 midi B0 71 00
 wait 30
 expect p81 0

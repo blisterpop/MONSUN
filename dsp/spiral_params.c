@@ -108,6 +108,7 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"EG1 Velocity", "VEL", 0, MK_UNI, 0, 0},
     {"EG2 Velocity", "VEL", 0, MK_UNI, 0, 0},
     {"Diode Asym", "ASYM", 0, MK_UNI, 0, 0},
+    {"MS-20 Width", "WIDTH", 0, MK_UNI, 0, 0},
 };
 
 /* ------------------------------------------------------------- Umrechnungen --- */
@@ -118,6 +119,7 @@ float mn_env_ms(int v, int attack)
     return attack ? 1.0f * mn_exp2(n * 13.3f) : 2.0f * mn_exp2(n * 12.9f);   /* A 1 ms .. 10 s, D/R 2 ms .. 15 s */
 }
 float mn_lfo_hz(int v) { return 0.02f * mn_exp2((float)v / 127.0f * 11.3f); }                  /* 0.02 .. 50 Hz */
+float mn_width_oct(int v) { return 5.0f * (float)(127 - v) / 126.0f; }   /* SPIRALED: 5 octaves .. 0 */
 float mn_loop_ms(int v) { return v ? 50.0f * mn_exp2((float)(v - 1) / 126.0f * 7.3219f) : 0.0f; }   /* SPIRALED: 0 off, 50 ms .. 8 s */
 float mn_glide_ms(int v) { return v ? 2.0f * mn_exp2((float)v / 127.0f * 10.0f) : 0.0f; }      /* bis 2 s */
 int mn_list_index(int id, int v)
