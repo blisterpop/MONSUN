@@ -113,11 +113,14 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 **FREEZE** (PLAY) holds what is in TIME for good, on every type (changing TYPE lets it go, except between DELAY and PING PONG). A frozen delay is a loop, and its pitch can be moved, speed
 and pitch together. By hand:
 
-- **DELAY**: while frozen, TIME L and TIME R become PITCH L and PITCH R (in semitones from where it was caught): half the
-  time is an octave up, double an octave down. With DLY SYNC on the pitch moves in intervals (1/8 to 1/8T: a fifth up).
-  Let go, and the delay goes on at the TIME the knobs say.
-- **TAPE**, **PING PONG**: the same with their one TIME; and a **DRFT** knob (K3), frozen or not: a slow random wander of the pitch,
-  OFF up to 200 cents either way. It needs no modulator.
+- **DELAY**: while frozen, TIME L and TIME R become PITCH L and PITCH R, in half semitones from where it was caught (0, the
+  middle): right is up, left is down, 32 semitones either way. TIME itself stays as it was.
+- **TAPE**, **PING PONG**: the same with their one TIME, and a **DRFT** knob (K3), frozen or not, that needs no modulator. On PING
+  PONG it is a slow random wander of the pitch, OFF up to 200 cents either way. On TAPE it is the state of the machine, 0 steady to
+  100 worn out: wow, flutter and wander.
+
+Let go, what was held fades with the amp envelope's **RELEASE** (EG2), the delays' loop at the pitch it had; the delay itself
+starts afresh beside it. On the reverbs the tail fades at that rate, or sooner if FEED is low.
 
 By modulation: **all the TIME effects** have **DRFT** as a destination on the LFO1, LFO2, LFO3, EG1 and EG2 DEST pages. On DELAY, TAPE and
 PING PONG it bends the pitch, frozen or not, up to +-24 semitones (on TAPE and PING PONG it adds to the DRFT knob); on the reverbs it makes

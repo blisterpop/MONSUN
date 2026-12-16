@@ -40,8 +40,11 @@ wait 600
 release PLAY
 wait 100
 expect freeze 1
-turn K2 -12
+expect fzpitch 0
+turn K2 10
 wait 1300
+expect fzpitch >0
+expect p35 127
 shot tm_tapefrz.png
 # TAPE to DELAY while frozen: other memory, so FREEZE lets go
 turn K1 -1

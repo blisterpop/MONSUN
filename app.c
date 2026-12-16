@@ -315,6 +315,13 @@ static void hz_text(float hz, char *t)
 }
 
 /* ---------------------------------------------------------------- die Regler --- */
+static volatile int *fz_pitch(int id)    /* SPIRALED: while a delay is frozen its TIME knobs are the loop's PITCH (TIME stays): where
+                                          * that is kept (half semitones, 0 as caught), or 0: not now */
+{
+    if ((id != P_X3P1 && id != P_X3P2) || !ui.freeze || !eng.fx.fz_on || mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]) > X3_PING)
+        return 0;
+    return &eng.fx.fz_st[id == P_X3P2];
+}
 static int mod_of_page(int pg) { return pg >= PG_M1 && pg <= PG_M3D ? (pg - PG_M1) / 2 : -1; }
 static int mode_of(int m) { return mn_list_index(P_MOD(m) + MO_MODE, edit.p[P_MOD(m) + MO_MODE]); }
 static int scount(int m) { return mn_list_index(P_MOD(m) + MO_SCOUNT, edit.p[P_MOD(m) + MO_SCOUNT]) + 1; }
@@ -367,17 +374,13 @@ static kdef kdef_of(int k)
 }
 
 /* der Name eines Reglers (die FX3-Regler heißen je nach Typ anders) */
-static float fz_speed(int id)            /* SPIRALED: a frozen delay's TIME knob is its pitch: the speed, 0: not now */
-{
-    return ui.freeze && mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]) <= X3_PING ? mn_frozen_rate(&eng, id == P_X3P2) : 0.0f;
-}
 static const char *knob_label(kdef d)
 {
     switch (d.kind) {
     case K_PARAM:
         if (d.id == P_X3P1 || d.id == P_X3P2) {
             int t = mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]);
-            if (fz_speed(d.id) > 0.0f && (t == X3_DELAY || d.id == P_X3P1))   /* SPIRALED */
+            if (fz_pitch(d.id) && (t == X3_DELAY || d.id == P_X3P1))   /* SPIRALED */
                 return t != X3_DELAY ? "PITCH" : d.id == P_X3P1 ? "PITCH L" : "PITCH R";
             if (t == X3_DELAY)
                 return d.id == P_X3P1 ? "TIME L" : "TIME R";
@@ -418,7 +421,7 @@ static const char *knob_label(kdef d)
 static int knob_get(kdef d)
 {
     switch (d.kind) {
-    case K_PARAM: return edit.p[d.id];
+    case K_PARAM: return fz_pitch(d.id) ? 64 + *fz_pitch(d.id) : edit.p[d.id];
     case K_LVL: return edit.lvl[d.id][ui.dest[d.id]];
     case K_DEST: return ui.dest[d.id] * 127 / (MN_NDEST - 1);
     case K_MSEL: return scount(d.id) > 1 ? ui.msel[d.id] * 127 / (scount(d.id) - 1) : 0;
@@ -435,7 +438,7 @@ static int knob_bip(kdef d)
 {
     if (d.kind == K_LVL)
         return 1;
-    return d.kind == K_PARAM && MN_PARAMS[d.id].kind == MK_BIP;
+    return d.kind == K_PARAM && (MN_PARAMS[d.id].kind == MK_BIP || fz_pitch(d.id));
 }
 
 static void val_text(kdef d, char *t)
@@ -581,7 +584,9 @@ static void val_text(kdef d, char *t)
             return;
         }
         case P_X3DRFT:                   /* SPIRALED: how far it wanders, in cents */
-            if (!v)
+            if (mn_list_index(P_X3TYPE, edit.p[P_X3TYPE]) == X3_TAPE)
+                int_text(v * 100 / 127, t);      /* (TAPE: the machine's state, steady .. worn out) */
+            else if (!v)
                 text_cat(t, "OFF");
             else {
                 int_text((int32_t)(mn_drift_st(v) * 100.0f + 0.999f), t);
@@ -595,8 +600,8 @@ static void val_text(kdef d, char *t)
                 text_cat(t, "-");
                 return;
             }
-            if (fz_speed(id) > 0.0f) {   /* SPIRALED: frozen: in semitones from where it was caught */
-                float s = 12.0f * fm_log2f(fz_speed(id));
+            if (fz_pitch(id)) {   /* SPIRALED: frozen: in semitones from where it was caught */
+                float s = 0.5f * (float)*fz_pitch(id);
                 if (s > 0.04f)
                     text_cat(t, "+");
                 dec1_text(s, t + txt_len(t));
@@ -714,7 +719,12 @@ static void knob_turn(int k, int32_t e)
     switch (d.kind) {
     case K_PARAM: {
         const mn_param_info *pi = &MN_PARAMS[d.id];
+        volatile int *fp = fz_pitch(d.id);
         int v = edit.p[d.id];
+        if (fp) {                        /* SPIRALED: the frozen loop's PITCH: right is up */
+            *fp = iclamp(*fp + knob_step(k, e), -64, 63);
+            return;
+        }
         if (pi->kind == MK_LIST)         /* Listen: ein Eintrag pro Raste */
             v = mn_list_value(d.id, mn_list_index(d.id, v) + dir);
         else if (pi->kind == MK_SW)
@@ -803,6 +813,10 @@ static void cc_in(uint32_t n, uint32_t v)
     switch (d.kind) {
     case K_PARAM: {
         int x = (int)v;
+        if (fz_pitch(d.id)) {            /* SPIRALED: CC 103 / 104 play the frozen loop's PITCH, 64 = as caught */
+            *fz_pitch(d.id) = x - 64;
+            break;
+        }
         if (MN_PARAMS[d.id].kind == MK_LIST)
             x = mn_list_value(d.id, mn_list_index(d.id, x));
         else if (MN_PARAMS[d.id].kind == MK_SW)
@@ -2081,6 +2095,8 @@ int app_expect(const char *what, int *got)
         *got = set.edited;
     else if (!strcmp(what, "bpm"))
         *got = edit.bpm;
+    else if (!strcmp(what, "fzpitch"))   /* SPIRALED: half semitones */
+        *got = eng.fx.fz_st[0];
     else if (!strcmp(what, "freeze"))    /* SPIRALED */
         *got = eng.freeze;
     else if (!strcmp(what, "hold"))

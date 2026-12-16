@@ -172,19 +172,23 @@ typedef struct {
     int clen[12], cpos[12], alen[8], apos[8];
     float rdh, rdh2;
     /* SPIRALED: FREEZE on the delays: the loop stands still in dl/dr and is played at any speed. [0] left, [1] right */
-    int fz_on, fz_sync, fz_swap[2];      /* fz_swap: PING PONG's sides change places each time round */
-    float fz_start[2], fz_len[2], fz_x[2], fz_ph[2], fz_rate[2], fz_ref[2], fz_knob[2];
-    float y_last[2], y_dc[2], w_dc[2];   /* no clicks at FREEZE on / off: the jump, fading */
-    int w_rel;
+    int fz_on, fz_swap[2];      /* fz_swap: PING PONG's sides change places each time round */
+    float fz_start[2], fz_len[2], fz_x[2], fz_ph[2], fz_rate[2];
+    volatile int fz_st[2];               /* the frozen loop's PITCH, in half semitones, -64 .. 63 (left, right) */
+    float y_last[2], y_dc[2];   /* no clicks at FREEZE on / off: the jump, fading */
+    /* let go: the loop's level and its fall per sample, the wait before the delay starts afresh, the samples since then
+     * (gated: older memory is not heard); the reverbs: the fade's samples left and its length */
+    float rl_g, rl_k, rv_len;
+    int rl_wait, gated, nw, rv_rel;
     /* SPIRALED: DRFT on the reverbs: the tail through a short moving delay (in dr, which rests) */
     int rd_pos, rd_fill;
     float rd_l, rd_r;
     /* SPIRALED: PING PONG's DRFT knob: a slow wander of its own */
-    float wn_w[3];                       /* (phase, from, to) */
+    float wn_w[3], wn_x;                 /* (phase, from, to); how far the head is from TIME */
     int kind;                            /* SPIRALED: what ran last: 0 nothing yet, 1 a delay, 2 a reverb, 3 TAPE */
     /* SPIRALED: TAPE: the slot being written, the samples in it so far; the frozen loop; wow and flutter; the tone */
     int tp_w, tp_sub, tp_start, tp_len, tp_x, tp_i, tp_jump;
-    float tp_acc, tp_f, tp_ph[2], tp_wow, tp_lp[2];
+    float tp_acc, tp_f, tp_ph[2], tp_wow, tp_lp[2], tp_lq[2];
     uint32_t wn_rs;
     int ready;
 } mn_fx;
@@ -266,7 +270,6 @@ void mn_freeze(mn_engine *e, int on);    /* SPIRALED: FX3 (delay / reverb) holds
 void mn_hold(mn_engine *e, int on);      /* SPIRALED: latch: released notes keep sounding until a new note or HOLD off */
 void mn_bend(mn_engine *e, int v14);     /* 0..16383, 8192 Mitte */
 
-float mn_frozen_rate(const mn_engine *e, int side);   /* SPIRALED: the frozen delay's speed by its TIME knob (1 = as caught), 0: none */
 int mn_tape_div(const mn_engine *e, int v);   /* SPIRALED: TAPE's TIME with DLY SYNC on: the division it plays */
 float mn_mod_spd(int v);                 /* SPIRALED: the MOD effect's SPD, Hz */
 float mn_tape_ms(int v);                 /* SPIRALED: TAPE's free TIME */
