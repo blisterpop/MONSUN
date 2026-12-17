@@ -2,7 +2,7 @@
  * Copyright (C) 2026 blisterpop (SPIRALED) */
 /* SPIRALED – renders FX3 (FREEZE, the frozen delays' pitch, DRFT) to 32-bit float stereo WAVs.
  *   fx3_render OUT TYPE SECS MIX [T:what:value ...]
- * TYPE 0 DELAY, 1 PING PONG, 2 LARGE REV, 3 SOFT REV. At T seconds: on:NOTE, off:NOTE, frz:0/1, pN:V (parameter N),
+ * TYPE 0 DELAY, 1 PING PONG, 2 LARGE REV, 3 SOFT REV. At T seconds: on:NOTE, off:NOTE, frz:0/1, pit:N (the frozen loop, half semitones), pN:V (parameter N),
  * lfoN:V (M1's RATE, WNDR if N is 5), drft:V (M1's level to DRFT, 0..127, 64 = none), dry:0 (the voice off).
  * cc -O2 -Idsp dsp/spiral_core.c tools/fx3_render.c -lm -o fx3_render */
 #include "spiral_core.h"
@@ -43,7 +43,7 @@ int main(int c, char **v)
             done[k - 5] = 1;
             if (!strcmp(w, "on")) mn_note_on(&E, val, 100);
             else if (!strcmp(w, "off")) mn_note_off(&E, val);
-            else if (!strcmp(w, "frz")) mn_freeze(&E, val);
+            else if (!strcmp(w, "frz")) mn_freeze(&E, val); else if (!strcmp(w, "pit")) E.fx.fz_st[0] = E.fx.fz_st[1] = val;
 #ifndef MAIN
             else if (!strcmp(w, "drft")) P.lvl[0][D_DRFT] = (uint8_t)val;
 #endif

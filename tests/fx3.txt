@@ -34,10 +34,10 @@ expect p98 30
 expect p36 64
 wait 1300
 shot fx3_pingdrft.png
-turn K1 -1
+turn K1 -2
 wait 1300
 shot fx3_isdelay.png
-turn K1 1
+turn K1 2
 wait 100
 # M1 DEST: DRFT, the last of the first panel
 tap LFO
@@ -58,14 +58,14 @@ wait 30
 tap FX
 wait 30
 expect page 14
-turn K1 -1
+turn K1 -2
 wait 30
 press PLAY
 wait 600
 release PLAY
 wait 100
 expect freeze 1
-turn K1 2
+turn K1 3
 wait 100
 expect freeze 0
 tap PLAY

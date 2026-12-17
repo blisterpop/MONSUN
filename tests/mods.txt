@@ -22,6 +22,7 @@ turn K4 60
 wait 30
 expect p87 104
 turn K1 20
+turn K1 -1
 wait 30
 expect dest 19
 turn K2 10
