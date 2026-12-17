@@ -13,6 +13,9 @@ void mn_init(mn_engine *e, float sr, mn_patch *pt)
     e->pt = pt;
     e->note = -1;
     e->rs = 0x6C8E9CF5u;
+    e->nz_rs = 0x1F123BB5u;              /* SPIRALED: NOISE's, and JITT's for each EG (MONSUN's rs stays as it was) */
+    e->fe.rs = 0x3C6EF372u;
+    e->ae.rs = 0xA54FF53Au;
     e->bend_range = 2.0f;
     e->pitch = e->pitch_to = 48.0f;
     e->sp_p3 = 0.5f;                     /* SPIRAL: saw 3 half a cycle on (the Max device's 445 Hz start) */

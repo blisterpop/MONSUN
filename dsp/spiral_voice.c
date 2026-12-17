@@ -216,32 +216,75 @@ static float time_scale(float bip)       /* TIME-Regler: bis 10x langsamer (link
     return bip < 0.0f ? mn_exp2(-bip * 3.3219f) : mn_exp2(-bip * 2.585f);
 }
 
+/* SPIRALED: the steps per sample, from the times and this pass's JITT. CURVE: (1 - exp(-k t)) / (1 - exp(-k)), as a
+ * recursion that goes on from any level (no click when LOOP or a new key starts it halfway) */
+static void adsr_times(mn_adsr *a)
+{
+    a->a_inc = 1.0f / (a->ta * a->jt);
+    a->d_coef = mn_expf(-6.9f / (a->td * a->jt));
+    a->r_coef = mn_expf(-6.9f / (a->tr * a->jt));
+    if (a->c_k != 0.0f) {
+        float x = -a->c_k * a->a_inc;    /* exp(x) - 1, exact for tiny x too */
+        a->c_m = x * (1.0f + x * (0.5f + x * (1.0f / 6.0f + x * (1.0f / 24.0f))));
+        a->c_b = -a->c_m / (1.0f - mn_expf(-a->c_k)) * a->pk;
+    }
+}
+
 static void adsr_set(mn_adsr *a, int va, int vd, int vs, int vr, float scale, float sr)
 {
     float ta = mn_env_ms(va, 1) * 0.001f * scale, td = mn_env_ms(vd, 0) * 0.001f * scale;
     float tr = mn_env_ms(vr, 0) * 0.001f * scale;
-    a->a_inc = 1.0f / (mn_clamp(ta, 0.0005f, 60.0f) * sr);
-    a->d_coef = mn_expf(-6.9f / (mn_clamp(td, 0.001f, 90.0f) * sr));
-    a->r_coef = mn_expf(-6.9f / (mn_clamp(tr, 0.001f, 90.0f) * sr));
+    a->ta = mn_clamp(ta, 0.0005f, 60.0f) * sr;
+    a->td = mn_clamp(td, 0.001f, 90.0f) * sr;
+    a->tr = mn_clamp(tr, 0.001f, 90.0f) * sr;
     a->sus = (float)vs / 127.0f;
+    if (a->jt <= 0.0f)                   /* SPIRALED: no key yet */
+        a->jt = a->pk = 1.0f;
+    adsr_times(a);
+}
+
+/* SPIRALED: JITT: a key or a LOOP pass begins: up to an octave faster or slower, up to half as high, LOOP up to a third
+ * of an octave shorter or longer. 0: nothing is drawn, all as without it */
+static float adsr_rnd(mn_adsr *a)        /* -1 .. 1 */
+{
+    a->rs ^= a->rs << 13;
+    a->rs ^= a->rs >> 17;
+    a->rs ^= a->rs << 5;
+    return (float)(int32_t)a->rs * (1.0f / 2147483648.0f);
+}
+static void adsr_pass(mn_adsr *a)
+{
+    a->stage = 1;
+    a->loop_c = 0;
+    a->loop_j = 0;
+    if (a->jitt > 0.0f) {
+        a->jt = mn_exp2(a->jitt * adsr_rnd(a));
+        a->pk = 1.0f - a->jitt * 0.25f * (1.0f + adsr_rnd(a));
+        a->loop_j = (int)((float)a->loop_n * (mn_exp2(a->jitt * 0.33f * adsr_rnd(a)) - 1.0f));
+        adsr_times(a);
+    } else if (a->jt != 1.0f || a->pk != 1.0f) {
+        a->jt = a->pk = 1.0f;
+        adsr_times(a);
+    }
 }
 
 static inline float adsr_run(mn_adsr *a)
 {
-    if (a->loop_n && (a->stage == 1 || a->stage == 2) && ++a->loop_c >= a->loop_n) {
-        a->loop_c = 0;                   /* SPIRALED: LOOP: the attack again, from where it stands (no click) */
-        a->stage = 1;
-    }
+    if (a->loop_n && (a->stage == 1 || a->stage == 2) && ++a->loop_c >= a->loop_n + a->loop_j)
+        adsr_pass(a);                    /* SPIRALED: LOOP: the attack again, from where it stands (no click) */
     switch (a->stage) {
     case 1:
-        a->level += a->a_inc;
-        if (a->level >= 1.0f) {
-            a->level = 1.0f;
+        if (a->level < a->pk) {          /* (SPIRALED: a lower JITT peak than where it stands: straight to the decay) */
+            a->level += a->c_k != 0.0f ? a->c_b + a->level * a->c_m : a->a_inc * a->pk;
+            if (a->level >= a->pk) {
+                a->level = a->pk;
+                a->stage = 2;
+            }
+        } else
             a->stage = 2;
-        }
         break;
     case 2:
-        a->level = a->sus + (a->level - a->sus) * a->d_coef;
+        a->level = a->sus * a->pk + (a->level - a->sus * a->pk) * a->d_coef;
         if (a->level < 1e-6f)            /* (keine Denormals, wenn S = 0) */
             a->level = 0.0f;
         break;
@@ -279,6 +322,24 @@ static inline float sp_wrap(float p)
 {
     p -= (float)(int)p;
     return p < 0.0f ? p + 1.0f : p;
+}
+
+/* SPIRALED: a copy of a saw at its phase p plus an offset that runs away from it (d per sample) or, at d = 0, eases back
+ * to the nearest whole cycle. -1 .. 1 */
+#define SAWS_GAIN 0.85f               /* (measured: about as loud as the Spiral) */
+#define NOISE_GAIN 1.2f
+#define STEPS_GAIN 0.9f
+static inline float saw_copy(float p, float *o, float d)
+{
+    float q = *o + d;
+    if (q >= 0.5f)
+        q -= 1.0f;
+    else if (q < -0.5f)
+        q += 1.0f;
+    if (d == 0.0f)
+        q = mn_abs(q) < 1e-6f ? 0.0f : q * 0.9995f;
+    *o = q;
+    return 2.0f * sp_wrap(p + q) - 1.0f;
 }
 
 static void spiral_coefs(mn_engine *e)   /* filtergraph~ lowpass, RBJ form, at the base rate */
@@ -433,6 +494,8 @@ static void voice_update(mn_engine *e)
         float w = p[P_FWIDTH] ? 1.0f - mn_width_oct(p[P_FWIDTH]) * 0.2f : 0.0f;
         e->u_wmake = 1.5f * w * w * (1.0f - 0.7f * e->u_hpq);
     }
+    e->fe.c_k = e->ae.c_k = mn_curve_k(p[P_ECURVE]);   /* SPIRALED: CURVE and JITT, on both EGs */
+    e->fe.jitt = e->ae.jitt = nrm(p[P_EJITT]);
     adsr_set(&e->fe, p[P_FA], p[P_FD], p[P_FS], p[P_FR], time_scale(bipn(p[P_FTIME])), e->sr);
     adsr_set(&e->ae, p[P_AA], p[P_AD], p[P_AS], p[P_AR], time_scale(bipn(p[P_ATIME])), e->sr);
     e->fe.loop_n = (int)(mn_loop_ms(p[P_E1LOOP]) * 0.001f * e->sr);   /* SPIRALED: LOOP (0: off) */
@@ -440,6 +503,9 @@ static void voice_update(mn_engine *e)
     e->u_e1vel = nrm(p[P_E1VEL]);
     e->u_e2vel = nrm(p[P_E2VEL]);
     e->u_sub = bipn(p[P_SUB]);            /* SPIRALED: SUB: + sine, - square */
+    e->u_det = mn_detune_ct(p[P_SDET]) * (1.0f / 1200.0f);   /* SPIRALED: the saw copies and NOISE */
+    e->u_bal = nrm(p[P_SBAL]);
+    e->u_noise = bipn(p[P_NOISE]);
     e->u_asym = nrm(p[P_FASYM]);          /* SPIRALED: DIODE ASYM: 0 .. a half-wave rectifier */
     for (m = 0; m < MN_NSRC; m++)        /* (SPIRALED: + EG1, EG2) */
         for (d = 0; d < MN_NDEST; d++) {
@@ -468,8 +534,8 @@ static void voice_on(mn_engine *e, int note, float vel, int from_seq_tie)
     e->note = note;
     if (!legato_now) {
         e->vel = vel;
-        e->fe.stage = e->ae.stage = 1;
-        e->fe.loop_c = e->ae.loop_c = 0;   /* SPIRALED: LOOP counts from the key */
+        adsr_pass(&e->fe);               /* (SPIRALED: LOOP counts from the key; JITT) */
+        adsr_pass(&e->ae);
         mods_key(e);
     }
     e->gate = 1;
@@ -497,6 +563,7 @@ static void voice_render(mn_engine *e, float *out, int n)
         int j, c = n - i < 8 ? n - i : 8;
         const float *md = e->md;
         float pitch, f1, cut, res, ffm, amp_base, velg, egl, comp = 1.0f, g = 0.0f, k = 0.0f;
+        float dup = 0.0f, ddn = 0.0f, balg = 1.0f, sawg = 0.0f, nzg = 0.0f;   /* SPIRALED: the saw copies, NOISE */
         float mixg, r2 = 2.0f, inv = 1.0f, gh = 0.0f, kh = 0.0f, hpf = 0.0f, drv = e->u_drive, outg;
         int ft = e->u_ftype, hp_on = 0;
         mods_run(e, c);
@@ -519,6 +586,15 @@ static void voice_render(mn_engine *e, float *out, int n)
         e->drift1 += 2e-4f * ((float)(int32_t)e->rs * (1.0f / 2147483648.0f)) - 2e-3f * e->drift1;
         f1 = 440.0f * mn_exp2((pitch + md[D_CV1] * 24.0f - 69.0f) * (1.0f / 12.0f) + e->drift1);
         f1 = mn_clamp(f1, 0.0f, 0.45f * e->sr);
+        if (e->u_bal > 0.0f) {           /* SPIRALED: the copies: how much faster / slower than saw 2; an even crossfade */
+            float b = e->u_bal;
+            dup = f1 * (mn_exp2(e->u_det) - 1.0f) / e->sr;
+            ddn = f1 * (mn_exp2(-e->u_det) - 1.0f) / e->sr;
+            balg = 1.0f - b * b;
+            sawg = (1.0f - (1.0f - b) * (1.0f - b)) * SAWS_GAIN;
+        }
+        if (e->u_noise != 0.0f)          /* (fine at the start) */
+            nzg = e->u_noise * e->u_noise * (e->u_noise > 0.0f ? NOISE_GAIN : STEPS_GAIN);
         mixg = e->u_vco * 0.62f;          /* (SPIRAL: VCO LEVEL = how hard the clipped Spiral drives the ladder) */
         /* der Filter: Cutoff, Key-Track, Hüllkurve, Velocity, Modulatoren */
         egl = mn_clamp(e->u_egl + md[D_EGL], -1.0f, 1.0f) * 7.0f;
@@ -552,6 +628,26 @@ static void voice_render(mn_engine *e, float *out, int n)
             int sub;
             float tri2 = 1.0f - 4.0f * mn_abs(e->sp_p2 - 0.5f);   /* (SPIRAL: VCF FM from saw 2's phase) */
             float spv = spiral_step(e, f1 / e->sr, mn_clamp(e->u_sblend + md[D_WAVE], 0.0f, 1.0f));
+            if (e->u_bal > 0.0f) {           /* SPIRALED: saw 2 twice more, one sharp, one flat, raw like the others. Saw 2
+                                              * itself stays as it is (JUICE and the filter FM hang on it); DETUNE at 0
+                                              * lets both slide back into step with it */
+                float s = saw_copy(e->sp_p2, &e->det_o[0], dup) + saw_copy(e->sp_p2, &e->det_o[1], ddn);
+                spv = spv * balg + s * sawg;
+            }
+            if (nzg > 0.0f) {                /* SPIRALED: NOISE: right white, left a new step 8 times per cycle of the note */
+                e->nz_rs ^= e->nz_rs << 13;
+                e->nz_rs ^= e->nz_rs >> 17;
+                e->nz_rs ^= e->nz_rs << 5;
+                if (e->u_noise < 0.0f) {
+                    e->nz_ph += 8.0f * f1 / e->sr;
+                    if (e->nz_ph >= 1.0f) {
+                        e->nz_ph -= (float)(int)e->nz_ph;
+                        e->nz_v = (float)(int32_t)e->nz_rs * (1.0f / 2147483648.0f);
+                    }
+                } else
+                    e->nz_v = (float)(int32_t)e->nz_rs * (1.0f / 2147483648.0f);
+                spv += e->nz_v * nzg;
+            }
             if (e->u_sub != 0.0f) {          /* SPIRALED: SUB, an octave down, after the Spiral's clip, before the filter;
                                               * right a sine, left a raw square (gritty, like the saws) */
                 float s;

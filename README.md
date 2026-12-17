@@ -23,6 +23,15 @@ coefficients are driven by audio. Then a hard clip, and from there into the filt
 | **SPIN** | The spiral's speed, 0 .. 1000 Hz |
 | **WARP** | The sine that sets the filter's first coefficient, 4 .. 100 Hz (its phase pushed by saw 2) |
 
+SPIRAL 2 holds what is added to the Spiral, after its clip and before the filter:
+
+| Knob | What it does |
+| --- | --- |
+| **DETUNE** | Two more copies of saw 2 (inside the Spiral it only drives JUICE and the filter FM), one sharp, one flat: up to 50 cents each way over three quarters of the knob, then opening to an octave up and an octave down; at 0 they come back into step |
+| **BALANCE** | Left only the Spiral, right only the two saws |
+| **SUB** | An octave down: right a sine, left a square |
+| **NOISE** | Right hiss (white), left steps: 8 random steps per cycle of the note, so it follows the pitch |
+
 The idea came from the logarithmic spiral itself, which Jimmy was reading about while building the Max device in
 February 2025.
 
@@ -56,8 +65,11 @@ switched off). The screen shows what 4 kHz gets. The defaults leave the LADD exa
 ## Envelopes and the rest
 
 Two ADSRs: **EG1 (FILT)** moves the cutoff (by EG LEVEL) and **EG2 (AMP)** opens and closes the volume; **EG1 TIME**
-and **EG2 TIME** (SPIRAL 2) scale a whole envelope, up to 10 times slower or 6 times faster. Each also has its own
-**DEST** page (ENV steps through EG1, EG1 DEST, EG2, EG2 DEST) with a level to each of the 21 destinations, like the
+and **EG2 TIME** (EG TIME, the last ENV page) scale a whole envelope, up to 10 times slower or 6 times faster. The same page
+has two knobs for both envelopes at once: **CURVE** bends the attack (middle: a straight line; right: fast, then easing in; left: a
+swell, which at the far left waits for about two thirds of the ATTACK before it rises), and **JITT** makes each note, and
+each pass of LOOP, a little different in time and height (up to an octave faster or slower, down to half as high). Each also has its own
+**DEST** page (ENV steps through EG1, EG1 DEST, EG2, EG2 DEST, EG TIME) with a level to each of the 21 destinations, like the
 modulators: EG1 can push BLEND as it sweeps the filter, EG2 can speed up LFO1 with every note. Glide (always, or AUTO: only legato), legato, VCF FFM,
 velocity to cutoff and level.
 
@@ -133,13 +145,14 @@ moves on the TIME page while DRFT is modulated: it is seen on the DEST pages.
 | --- | --- | --- | --- | --- | --- |
 | HOME | **CHARACTER** | DRIVE | (by filter) | (by filter) | (by filter) |
 | HOME again | **SPIRAL** | BLEND | JUICE | SPIN | WARP |
-| HOME a third time | **SPIRAL 2** | EG1 TIME | EG2 TIME | VCO LVL | |
+| HOME a third time | **SPIRAL 2** | DETUNE | BALANCE | SUB (middle off; right a sine, left a square, an octave down) | NOISE (middle off; right white, left steps) |
 | SEL | **FILTER** | FILTER (LADD, MS, VARI, DIODE) | CUTOFF | RESON | EG LEVEL |
 | SEL again | **FILTER 2** | HP CUT | HP RES | | |
 | ENV | **EG1 (FILT)**, **EG2 (AMP)** | ATTACK | DECAY | SUSTAIN | RELEASE |
 | ENV (after each EG) | **EG1 (FILT) DEST**, **EG2 (AMP) DEST** | DEST | LVL | LOOP (OFF, 50 ms .. 8 s: the EG starts again while the key is held) | VEL (how much velocity scales it as a source; MIDI too) |
+| ENV, the last | **EG TIME** | EG1 TIME | EG2 TIME | CURVE | JITT |
 | LFO | **LFO1**, **LFO1 DEST**, **LFO2**, **LFO2 DEST**, **LFO3**, **LFO3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / JITT/SMTH (STEP: RATE) |
-| EDIT | **SET** | GLIDE | SUB (middle off; right a sine, left a square, an octave down) | VCF TRACK | VCF FFM |
+| EDIT | **SET** | GLIDE | VCO LVL | VCF TRACK | VCF FFM |
 | EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | |
 | FX | **DIRT**, **MOD**, **TIME**, **FX MORE** | TYPE | | | MIX |
 | GLO | **GLOBAL** | TEMPO | VEL>CUT | VEL>VCA | DLY SYNC |
@@ -165,7 +178,7 @@ are still MONSUN's (MONSUN, DARKSUB, ACIDRN, ...), played through Spiral; SPIRAL
 ## MIDI CC
 
 Every knob on the pages below from MIDI CC (any channel, or the one set on SETTINGS), MONSUN's scheme: each page's
-K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page; 0..127 spread over the knob's range.
+K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page (knobs that moved kept their CC; the newest have 14-18); 0..127 spread over the knob's range.
 
 | page | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
@@ -176,13 +189,15 @@ K1-K4 in the pages' order from CC 20, going on at CC 102 after the eleventh page
 | LFO1 | 36 | 37 | 38 | 39 |
 | LFO2 | 40 | 41 | 42 | 43 |
 | LFO3 | 44 | 45 | 46 | 47 |
-| SET | 48 | 49 | 50 | 51 |
+| SET | 48 | 49 (SUB, on SPIRAL 2) | 50 | 51 |
 | SET 2 | 52 | 53 | 54 | 55 (HP RES, on FILTER 2) |
 | DIRT | 56 | 57 | 58 | 59 |
 | MOD | 60 | 61 | 62 | 63 |
 | TIME | 102 | 103 | 104 | 105 |
 | FX MORE | 106 | 107 | 108 | 109 |
-| SPIRAL 2 | 110 | 111 | 112 | 113 (FILTER, the switcher on the FILTER page) |
+| (old CCs kept) | 110 EG1 TIME | 111 EG2 TIME | 112 VCO LVL (on SET) | 113 FILTER, the switcher |
+| SPIRAL 2 | 14 DETUNE | 15 BALANCE | 49 SUB | 16 NOISE |
+| EG TIME | 110 EG1 TIME | 111 EG2 TIME | 17 CURVE | 18 JITT |
 | CHARACTER | 114 (DRIVE) | 115 | 116 | 117 |
 
 CC 115–117 follow the filter, as the knobs do: LADD SLOPE, BASS, COLOR; MS WIDTH, BITE, COLOR;
