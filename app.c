@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x41525053u            /* "SPRA" (SPIRAL: not MONSUN's settings; was SPR9 before DIRT had nine types) */
-#define BANK_MAGIC 0x4B525053u           /* "SPRK" (DIRT nine types; was SPRJ) */
+#define SET_MAGIC 0x42525053u            /* "SPRB" (SPIRAL: not MONSUN's settings; was SPRA before the FX ORDER) */
+#define BANK_MAGIC 0x4C525053u           /* "SPRL" (FX ORDER in; was SPRK) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -187,6 +187,8 @@ static struct {
     uint8_t saving, save_slot;           /* SAVE: der Platz wird gewählt */
     uint32_t save_until;
     uint32_t rec_t;                      /* REC gehalten seit */
+    uint32_t fx_t;                       /* SPIRALED: FX held since (on DIRT, MOD, TIME) */
+    uint8_t grab;                        /* SPIRALED: the effect picked up to move: 0 none, 1 DIRT, 2 MOD, 3 TIME */
     int8_t key_note[NKEYS];              /* die Note jeder gedrückten Taste */
     uint32_t load_at, load_shown;
     uint8_t hot;
@@ -1076,6 +1078,10 @@ static void button(uint32_t i)
         app_say("SAVE", "CANCELLED");
         return;
     }
+    if (ui.grab && i != B_FX) {          /* SPIRALED: any other button puts the effect down where it is */
+        ui.grab = 0;
+        ui.redraw |= R_ALL;
+    }
     switch (i) {
     case B_HOME:                         /* SPIRALED: CHARACTER, SPIRAL, SPIRAL 2 */
         page_set(ui.page == PG_FCHAR ? PG_MAIN : ui.page == PG_MAIN ? PG_MAIN2 : PG_FCHAR);
@@ -1087,7 +1093,20 @@ static void button(uint32_t i)
         break;
     case B_LFO: page_set(ui.page >= PG_M1 && ui.page < PG_M3D ? ui.page + 1 : PG_M1); break;
     case B_EDIT: page_set(ui.page == PG_SET1 ? PG_SET2 : PG_SET1); break;
-    case B_FX: page_set(ui.page >= PG_FX1 && ui.page < PG_FXP ? ui.page + 1 : PG_FX1); break;
+    case B_FX:                           /* SPIRALED: on DIRT, MOD, TIME: a short press (on letting go) the next page, held
+                                          * 0.5 s picks the effect up (SELECT moves it), pressed again puts it down */
+        if (ui.grab) {
+            ui.grab = 0;
+            app_say("FX ORDER", MN_FXORD_NAME[mn_list_index(P_FXORD, edit.p[P_FXORD])]);
+            ui.redraw |= R_ALL;
+            break;
+        }
+        if (ui.page >= PG_FX1 && ui.page <= PG_FX3) {
+            ui.fx_t = plat_ms() | 1u;
+            break;
+        }
+        page_set(ui.page >= PG_FX1 && ui.page < PG_FXP ? ui.page + 1 : PG_FX1);
+        break;
     case B_GLO: page_set(ui.page == PG_GLO1 ? PG_GLO2 : PG_GLO1); break;
     case B_ARP: {                        /* SPIRALED: HOLD (latch), lit while on; not saved */
         uint32_t f;
@@ -1130,6 +1149,18 @@ static void button(uint32_t i)
 
 static void held_buttons(uint32_t btn)
 {
+    if (ui.fx_t) {                       /* SPIRALED: FX on DIRT, MOD, TIME: let go soon = next page; held = pick up */
+        static const char *const NM[3] = {"DIRT", "MOD", "TIME"};
+        if (!(btn >> B_FX & 1u)) {
+            ui.fx_t = 0;
+            page_set(ui.page >= PG_FX1 && ui.page < PG_FXP ? ui.page + 1 : PG_FX1);
+        } else if (plat_ms() - ui.fx_t >= 500u) {
+            ui.fx_t = 0;
+            ui.grab = (uint8_t)(ui.page - PG_FX1 + 1);
+            app_say(NM[ui.grab - 1], "PICKED UP");
+            ui.redraw |= R_ALL;
+        }
+    }
     if (ui.rec_t) {
         if (!(btn >> B_REC & 1u))
             ui.rec_t = 0;
@@ -1155,7 +1186,25 @@ static void input(void)
     for (i = 0; i < 4u; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0)
             knob_turn((int)i, e);
-    if ((e = plat_enc(EN_SELECT)) != 0) {    /* CUTOFF: der große Regler, auf jeder Seite */
+    if ((e = plat_enc(EN_SELECT)) != 0 && ui.grab) {   /* SPIRALED: an effect picked up: SELECT moves it along the chain */
+        const uint8_t *c = MN_FXORD[mn_list_index(P_FXORD, edit.p[P_FXORD])];
+        uint8_t o[3];
+        int k, at = 0, to;
+        for (k = 0; k < 3; k++) {
+            o[k] = c[k];
+            if (c[k] == ui.grab - 1)
+                at = k;
+        }
+        to = iclamp(at + (e > 0 ? 1 : -1), 0, 2);
+        if (to != at) {
+            uint8_t t = o[at];
+            o[at] = o[to];
+            o[to] = t;
+            edit.p[P_FXORD] = (uint8_t)mn_list_value(P_FXORD, mn_fxord_find(o));
+            edited();
+        }
+        say_big(MN_FXORD_NAME[mn_list_index(P_FXORD, edit.p[P_FXORD])], "FX ORDER");
+    } else if (e != 0) {                 /* CUTOFF: der große Regler, auf jeder Seite */
         char t[12];
         edit.p[P_CUTOFF] = (uint8_t)iclamp(edit.p[P_CUTOFF] + accel(EN_SELECT, e, 2, 4), 0, 127);
         edited();
@@ -1723,24 +1772,26 @@ static void oled_fx(void)                /* die Kette FX1 -> FX2 -> FX3: die Bl�
     static const char *const T[3] = {"DIRT", "MOD", "TIME"};
     col3 teal = c3(C_TEAL), yel = c3(C_YEL);
     int i;
+    const uint8_t *ord = MN_FXORD[mn_list_index(P_FXORD, edit.p[P_FXORD])];   /* SPIRALED: in the patch's order */
     for (i = 0; i < 3; i++) {
-        int32_t x = 12 + i * 76;
-        int on = ui.page == PG_FX1 + i || ui.page == PG_FXP;
-        int mix = edit.p[i == 0 ? P_X1MIX : i == 1 ? P_X2MIX : P_X3MIX];
-        float lit = (float)mix / 127.0f;
-        const char *nm = i == 0 ? MN_X1_NAME[mn_list_index(P_X1TYPE, edit.p[P_X1TYPE])]
-                         : i == 1 ? MN_X2_NAME[mn_list_index(P_X2TYPE, edit.p[P_X2TYPE])]
+        int b = ord[i], up = ui.grab == b + 1;   /* (SPIRALED: picked up: lifted, solid) */
+        int32_t x = 12 + i * 76, y0 = up ? -6 : 0;
+        int on = ui.page == PG_FX1 + b || ui.page == PG_FXP || up;
+        int mix = edit.p[b == 0 ? P_X1MIX : b == 1 ? P_X2MIX : P_X3MIX];
+        float lit = up ? 1.0f : (float)mix / 127.0f;
+        const char *nm = b == 0 ? MN_X1_NAME[mn_list_index(P_X1TYPE, edit.p[P_X1TYPE])]
+                         : b == 1 ? MN_X2_NAME[mn_list_index(P_X2TYPE, edit.p[P_X2TYPE])]
                                   : MN_X3_NAME[mn_list_index(P_X3TYPE, edit.p[P_X3TYPE])];
         if (on)
-            rrect(x - 1, 17, 68, 52, 7.0f, yel, mix3(yel, rgb3(0, 0, 0), 0.5f), 0.9f);
-        rrect(x, 18, 66, 50, 6.0f, mix3(rgb3(14, 22, 24), teal, lit * 0.25f), rgb3(6, 8, 10), 1.0f);
+            rrect(x - 1, 17 + y0, 68, 52, 7.0f, yel, mix3(yel, rgb3(0, 0, 0), up ? 0.0f : 0.5f), 0.9f);
+        rrect(x, 18 + y0, 66, 50, 6.0f, mix3(rgb3(14, 22, 24), up ? yel : teal, lit * 0.25f), rgb3(6, 8, 10), 1.0f);
         if (lit > 0.01f)
-            bloom((float)x + 33.0f, 43.0f, 26.0f, teal, lit * 0.35f);
+            bloom((float)x + 33.0f, 43.0f + (float)y0, 26.0f, up ? yel : teal, lit * 0.35f);
         if (on)
-            text_glow(x + 33 - text_w(&FONT_XS, T[i]) / 2, 23, &FONT_XS, T[i], C_YEL, C_YEL_DIM);
+            text_glow(x + 33 - text_w(&FONT_XS, T[b]) / 2, 23 + y0, &FONT_XS, T[b], C_YEL, C_YEL_DIM);
         else
-            ctext(x + 33, 23, &FONT_XS, T[i], C_OLED_DIM);
-        ctext(x + 33, 42, &FONT_XS, nm, mix ? C_WHITE : C_OLED_DIM);
+            ctext(x + 33, 23 + y0, &FONT_XS, T[b], C_OLED_DIM);
+        ctext(x + 33, 42 + y0, &FONT_XS, nm, mix || up ? C_WHITE : C_OLED_DIM);
         rrect(x + 4, 76, 58, 5, 2.5f, rgb3(30, 34, 36), rgb3(30, 34, 36), 1.0f);
         if (mix)
             rrect(x + 4, 76, 4 + mix * 54 / 127, 5, 2.5f, mix3(teal, rgb3(255, 255, 255), 0.3f), teal, 1.0f);
@@ -2233,6 +2284,10 @@ int app_expect(const char *what, int *got)
         *got = edit.bpm;
     else if (!strcmp(what, "fzpitch"))   /* SPIRALED: half semitones */
         *got = eng.fx.fz_st[0];
+    else if (!strcmp(what, "grab"))      /* SPIRALED: 0 none, 1 DIRT, 2 MOD, 3 TIME */
+        *got = ui.grab;
+    else if (!strcmp(what, "order"))     /* SPIRALED: FX ORDER, 0 .. 5 */
+        *got = mn_list_index(P_FXORD, edit.p[P_FXORD]);
     else if (!strcmp(what, "freeze"))    /* SPIRALED */
         *got = eng.freeze;
     else if (!strcmp(what, "hold"))

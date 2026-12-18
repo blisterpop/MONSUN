@@ -58,6 +58,7 @@ enum {
     /* SPIRALED (voice and EG batch): two audible copies of saw 2, DETUNE apart, BALANCE against the Spiral; NOISE (center
      * off; right white, left stepped, following the note); both EGs' attack CURVE (64 straight) and JITT */
     P_SDET, P_SBAL, P_NOISE, P_ECURVE, P_EJITT,
+    P_FXORD,                             /* SPIRALED: the order of DIRT, MOD, TIME (one of 6; hold FX, turn SELECT) */
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -80,6 +81,10 @@ enum { SYNC_FREE, SYNC_KEY, SYNC_BPM, SYNC_BPMKEY };
 enum { LW_TRI, LW_SQR, LW_PULSE, LW_TRAP, LW_CHAOS, LW_WNDR, MN_NLW };   /* SPIRALED: + WNDR */
 enum { X1_HARD, X1_FOLD, X1_SCURVE, X1_TRI, X1_SHRED, X1_FUZZ, X1_SPLIT, X1_GEIGER, X1_CRUSH, MN_NX1 };   /* SPIRALED: + FUZZ, SPLIT, GEIGER */
 #define MN_NGEIGER 8
+#define MN_NFXORD 6
+extern const uint8_t MN_FXORD[MN_NFXORD][3];      /* SPIRALED: 0 DIRT, 1 MOD, 2 TIME */
+extern const char *const MN_FXORD_NAME[MN_NFXORD];
+int mn_fxord_find(const uint8_t *o);
 extern const char *const MN_GEIGER_NAME[MN_NGEIGER];
 float mn_split_hz(int v);
 float mn_crush_bits(int v);
@@ -164,6 +169,12 @@ extern const float MN_TAPE_BEATS[MN_NTAPE];
 #define MN_TAPE_DIV 6
 #define MN_TAPE_SLOTS (MN_DLY_FRAMES * 4)
 
+/* SPIRALED: DIRT's state, one per side: CRUSH's smooth RATE and its filter; S-CURVE's low end; SPLIT's crossover;
+ * FUZZ's follower; a DC blocker for the lopsided types; TRI's moving peak; SHRED's and GEIGER's de-hiss filter */
+typedef struct {
+    float cr_v, cr_ph, cr_f[2], x1_lp, xo[2], fz_env, dc_x, dc_y, tri_z[2], hs[2];
+} mn_dirt;
+
 /* FX-Speicher: den gibt der Host (FM-1: der RAM-Pool) */
 #define MN_DLY_FRAMES 44100              /* 1 s, wie am Typhon */
 #define MN_CHO_FRAMES 2048               /* FX2 */
@@ -172,13 +183,8 @@ extern const float MN_TAPE_BEATS[MN_NTAPE];
 typedef struct {
     /* FX1 */
     float hp_l, hp_b;                    /* der Hochpass (SVF) */
-    float cr_v;
-    int cr_n;
-    /* SPIRALED: DIRT: CRUSH's smooth RATE and its filter; S-CURVE's low end; SPLIT's crossover; FUZZ's follower; a DC
-     * blocker for the lopsided types */
-    float cr_ph, cr_f[2], x1_lp, xo[2], fz_env, dc_x, dc_y;
-    float tri_z[2];
-    float hs[2];                         /* SPIRALED: SHRED's and GEIGER's de-hiss filter */                      /* SPIRALED: TRI's moving peak (biquad state) */
+    /* SPIRALED: DIRT's state: [0] left (or both, while it comes first in the chain), [1] right */
+    mn_dirt ds[2];
     /* FX2 */
     float *cho;
     int cho_pos;

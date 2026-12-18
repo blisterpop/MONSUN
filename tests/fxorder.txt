@@ -1,0 +1,57 @@
+# SPIRALED FX ORDER: on DIRT, MOD or TIME, hold FX 0.5 s = pick that effect up; SELECT moves it; FX again = put it down.
+# A short FX press still steps the pages; other buttons put the effect down.
+wait 2600
+tap FX
+wait 30
+expect page 12
+expect order 0
+press FX
+wait 700
+release FX
+wait 30
+expect grab 1
+expect page 12
+shot ord_grab_dirt.png
+turn SELECT 1
+wait 60
+expect order 2
+shot ord_m_d_t.png
+turn SELECT 1
+wait 60
+expect order 3
+shot ord_m_t_d.png
+turn SELECT 1
+wait 60
+expect order 3
+tap FX
+wait 30
+expect grab 0
+expect page 12
+# a short press steps on
+tap FX
+wait 60
+expect page 13
+# on MOD (first in M>T>D): pick it up, move it one right: T>M>D
+press FX
+wait 700
+release FX
+wait 30
+expect grab 2
+turn SELECT 1
+wait 60
+expect order 5
+shot ord_t_m_d.png
+# another button puts it down; SELECT is the cutoff again
+tap HOME
+wait 30
+expect grab 0
+expect order 5
+turn SELECT 2
+wait 60
+key 7 down 100
+wait 300
+key 7 up
+wait 100
+tap FX
+wait 60
+shot ord_chain_after.png
