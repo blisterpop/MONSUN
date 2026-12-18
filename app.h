@@ -17,6 +17,16 @@
  * 16 Preset-Plätze in zwei Bänken zu je 8 */
 enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BANK_A, OBJ_BANK_B, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u, 0xDA000u}
+/* SPIRALED: backup and restore of the sounds and settings (fm1.toml backup = true; the browser player's Save backup /
+ * Load backup, fm1-base tools/fm1_backup.py). Never the panel's calibration. */
+#define APP_BACKUP_OBJS {OBJ_SETTINGS, OBJ_BANK_A, OBJ_BANK_B}
+#define APP_BACKUP_MAGIC 0x4B425053u            /* "SPBK" */
+#define APP_BACKUP_VERSION 1u
+#define APP_BACKUP_WHAT "replaces all 16 sounds and the settings"
+int app_backup_playing(void);
+void app_backup_flush(void);
+void app_backup_hold(int on);
+void app_backup_restored(void);
 
 void app_init(void);
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);

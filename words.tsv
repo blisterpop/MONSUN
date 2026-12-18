@@ -41,6 +41,11 @@ EG2	E G 2
 (FILT)	filter
 (AMP)	amp
 SPD	speed
+M WIDTH	mod width
+M FEED	mod feed
+M LOFI	mod low fi
+T FEED	time feed
+T DAMP	time damp
 LOFI	low fi
 1/32D	1/32 dotted
 1/16D	1/16 dotted

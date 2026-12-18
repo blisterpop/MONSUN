@@ -41,7 +41,7 @@ clipped Spiral drives the filter.
 
 ## The filters
 
-**ALGORITHM** picks the filter, on any page (its name shows big); so does FILTER, K1 on the FILTER page (CC 113). **HOME** opens
+**FILTER**, K1 on the FILTER page, picks the filter (CC 113). **HOME** opens
 the **CHARACTER** page, whose knobs follow the filter (the page it starts on). All four run at twice the sample rate and
 track the keys; CUTOFF, RESON, the filter EG and the modulators work the same on each. The three new ones were written
 for SPIRALED from Vadim Zavalishin's *The Art of VA Filter Design* (zero-delay feedback); no code was copied.
@@ -110,9 +110,10 @@ nothing: there is nothing to start.
 
 A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside the filter), then
 
-- **The order** of DIRT, MOD and TIME is yours, and saved with the sound: on the DIRT, MOD or TIME page hold **FX** for half a
-  second to pick that effect up (its block lifts on the screen), turn **SELECT** to move it along the chain, press **FX** again
-  to put it down (any other button puts it down too). A short FX press still steps through the pages. The DEST pages follow
+- **The order** of DIRT, MOD and TIME is yours, and saved with the sound: on the DIRT, MOD or TIME page press **FX** to pick
+  that effect up (its block lifts on the screen), turn **SELECT** to move it along the chain, press **FX** again to put it
+  down (any other button puts it down too). On the FX pages **ALGORITHM** moves along the chain as it is on the screen, then
+  to FX MORE; the dots follow the chain's order. FX or ALGORITHM from any other page opens the first effect in the chain. The DEST pages follow
   each effect wherever it goes. With DIRT after MOD or TIME it runs on both sides (a little more CPU).
 - **DIRT** GAIN, LVL, MIX; nine types:
   - HARD CLIP: round at low GAIN, square at the top
@@ -130,7 +131,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
   - DEPTH: on TREMOLO deeper up to the middle, from there choppier; on VIBRATO deeper, and from the middle on unsteady too.
   - WIDTH: the stereo spread; on TREMOLO it sets left against right (full: auto-pan; 0: both together).
   - FEED: feedback, and **lo-fi** on a slower curve: left of the middle worn (dull, wavering), right of it crushed (low sample
-    rate, few bits). In the middle clean. TREMOLO and VIBRATO have no feedback: there the knob is MOD LOFI.
+    rate, few bits). In the middle clean. TREMOLO and VIBRATO have no feedback: there the knob is M LOFI.
 - **TIME** DELAY (left and right times), TAPE, PING PONG, LARGE REV, SOFT REV (PRE, SIZE; SOFT is darker and shorter, up to about 3 s, LARGE up to about 6 s): MIX; FEED and DAMP (- low-pass,
   + high-pass) on FX MORE. Delay times are free or in tempo (DLY SYNC: 1/2 .. 1/128), up to 1 s.
   - **TAPE** is mono, dark and a little noisy, with wow, flutter and saturation built in. Its times go further: 1/128 to 8 BARS with
@@ -169,7 +170,7 @@ moves on the TIME page while DRFT is modulated: it is seen on the DEST pages.
 | LFO | **LFO1**, **LFO1 DEST**, **LFO2**, **LFO2 DEST**, **LFO3**, **LFO3 DEST** | MODE / DEST | (by mode) / LVL | (by mode) / SYNC | (by mode) / JITT/SMTH (STEP: RATE) |
 | EDIT | **SET** | GLIDE | VCO LVL | VCF TRACK | VCF FFM |
 | EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | |
-| FX | **DIRT**, **MOD**, **TIME**, **FX MORE** | TYPE | | | MIX |
+| FX, then ALGORITHM | **DIRT**, **MOD**, **TIME** (in the chain's order), **FX MORE** | TYPE | | | MIX |
 | GLO | **GLOBAL** | TEMPO | VEL>CUT | VEL>VCA | DLY SYNC |
 | GLO again | **SETTINGS** | BEND (semitones) | MIDI CH | VELOCITY (on / fixed) | |
 
@@ -182,7 +183,7 @@ moves on the TIME page while DRFT is modulated: it is seen on the DEST pages.
 | SAVE | Save: PRESET picks the slot, SAVE again saves (any other button cancels) |
 | REC | Held 1 s: the factory preset |
 | OCT- / OCT+ | The keys' octave |
-| ALGORITHM | The filter: LADD, MS, VARI, DIODE, on every page |
+| ALGORITHM | The way into FX: from any page it opens the first effect in the chain; on the FX pages it moves along the chain (DIRT, MOD, TIME in their order, then FX MORE) |
 | SEQ | **TAP TEMPO**: tap 3+ times; the screen counts the taps (TAP 1, TAP 2), then shows the TEMPO |
 | ARP | **HOLD** (latch): lit while on. Let go of the keys and the note keeps sounding; the next key you play starts afresh. Turning HOLD off lets the note go. Works for MIDI notes too. Not saved with the patch. |
 | PLAY | **FREEZE** (lit): TIME's delay or reverb keeps what it has and takes nothing new, play over it. Short press: only while it is down. Held 0.5 s: latched, let go and it stays; the next press ends it |

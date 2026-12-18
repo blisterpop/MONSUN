@@ -16,7 +16,7 @@ wait 30
 expect p83 127
 shot f_ladder12.png
 turn K2 -127
-turn ALGO 1
+midi B0 71 2A
 wait 60
 expect p81 42
 shot f_big_ms20.png
@@ -56,7 +56,7 @@ key 7 down 100
 wait 400
 shot f_ms20.png
 key 7 up
-turn ALGO 1
+midi B0 71 55
 wait 30
 expect p81 85
 turn K2 21
@@ -67,17 +67,17 @@ key 7 down 100
 wait 400
 shot f_svf_bp.png
 key 7 up
-turn ALGO 1
+midi B0 71 7F
 wait 1000
 expect p81 127
 key 7 down 100
 wait 400
 shot f_diode.png
 key 7 up
-turn ALGO 5
+midi B0 71 7F
 wait 30
 expect p81 127
-turn ALGO -9
+midi B0 71 00
 wait 30
 expect p81 0
 # MIDI

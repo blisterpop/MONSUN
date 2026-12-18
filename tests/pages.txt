@@ -35,13 +35,15 @@ shot p_set1.png
 tap EDIT
 shot p_set2.png
 tap FX
-tap FX
-tap FX
+turn ALGO 2
+wait 30
 shot p_fx3.png
 turn K1 1
 wait 30
 shot p_fx3rev.png
-tap FX
+turn ALGO 1
+wait 30
+expect page 15
 shot p_fxp.png
 tap GLO
 tap GLO

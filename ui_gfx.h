@@ -65,11 +65,9 @@ static inline void px_blend(int32_t x, int32_t y, col3 c, float a)
         return;
     px_put(x, y, a >= 0.996f ? c : mix3(px_get(x, y), c, a));
 }
-static inline void px_glow(int32_t x, int32_t y, col3 c, float a)
+static inline void px_glow(int32_t x, int32_t y, col3 c, float a)   /* SPIRALED reface: no glow on the light panel */
 {
-    if (a <= 0.004f || !px_ok(x, y))
-        return;
-    px_put(x, y, add3(px_get(x, y), c, a));
+    (void)x; (void)y; (void)c; (void)a;
 }
 
 static inline float sat01(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
@@ -102,22 +100,15 @@ static inline float fmod_pos(float x, float m)
 
 /* das Panel: eloxiertes Aluminium in Anthrazit, ein sanfter Verlauf und ein feines Korn (fest an der Bildschirmzeile,
  * damit es zwischen den Streifen nicht springt) */
-static void panel_bg(int32_t ly0, int32_t h, int32_t screen_y0)
+static void panel_bg(int32_t ly0, int32_t h, int32_t screen_y0)   /* SPIRALED reface: flat warm off-white */
 {
     int32_t x, j;
-    for (j = 0; j < h; j++) {
-        int32_t sy = j + screen_y0, y = ly0 + j;
-        float base = 30.0f - (float)sy * 0.035f;
-        for (x = 0; x < (int32_t)cv_w; x++) {
-            uint32_t n = (uint32_t)(x * 73856093) ^ (uint32_t)(sy * 19349663);
-            float g;
-            n = (n ^ (n >> 13)) * 1274126177u;
-            g = base + (float)((n >> 24) & 7u) * 0.55f - 1.9f;
-            if (!px_ok(x, y))
-                continue;
-            px_put(x, y, rgb3(g, g, g + 2.0f));
-        }
-    }
+    col3 c = c3(C_PANEL);
+    (void)screen_y0;
+    for (j = 0; j < h; j++)
+        for (x = 0; x < (int32_t)cv_w; x++)
+            if (px_ok(x, ly0 + j))
+                px_put(x, ly0 + j, c);
 }
 
 /* eine kantengeglättete Linie (Xiaolin Wu), Deckkraft a */
@@ -161,25 +152,15 @@ static void aa_line(float x0, float y0, float x1, float y1, col3 c, float a)
 }
 
 /* eine leuchtende Linie: ein weicher Schein, darüber der Kern */
-static void glow_line(float x0, float y0, float x1, float y1, col3 c, float a)
+static void glow_line(float x0, float y0, float x1, float y1, col3 c, float a)   /* SPIRALED reface: no glow */
 {
-    aa_line(x0, y0 - 1.0f, x1, y1 - 1.0f, c, a * 0.22f);
-    aa_line(x0, y0 + 1.0f, x1, y1 + 1.0f, c, a * 0.22f);
-    aa_line(x0 - 1.0f, y0, x1 - 1.0f, y1, c, a * 0.12f);
-    aa_line(x0 + 1.0f, y0, x1 + 1.0f, y1, c, a * 0.12f);
     aa_line(x0, y0, x1, y1, c, a);
 }
 
 /* ein weicher Lichtfleck (Bloom), Radius r */
-static void bloom(float cx, float cy, float r, col3 c, float a)
+static void bloom(float cx, float cy, float r, col3 c, float a)   /* SPIRALED reface: no bloom */
 {
-    int32_t x, y, x0 = (int32_t)(cx - r - 1), x1 = (int32_t)(cx + r + 1), y0 = (int32_t)(cy - r - 1), y1 = (int32_t)(cy + r + 1);
-    for (y = y0; y <= y1; y++)
-        for (x = x0; x <= x1; x++) {
-            float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, d2 = (dx * dx + dy * dy) / (r * r);
-            if (d2 < 1.0f)
-                px_glow(x, y, c, a * (1.0f - d2) * (1.0f - d2));
-        }
+    (void)cx; (void)cy; (void)r; (void)c; (void)a;
 }
 
 /* eine kantengeglättete Scheibe */
@@ -236,10 +217,7 @@ static void ring_arc(float cx, float cy, float rm, float w, float a0, float a1, 
 
 /* Text mit einem Leuchten (der Schein zuerst, versetzt und blass) */
 static void text_glow(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c, uint16_t halo)
-{
-    cv_text(x - 1, y, f, s, halo);
-    cv_text(x + 1, y, f, s, halo);
-    cv_text(x, y - 1, f, s, halo);
-    cv_text(x, y + 1, f, s, halo);
+{                                        /* SPIRALED reface: plain text, no halo */
+    (void)halo;
     cv_text(x, y, f, s, c);
 }

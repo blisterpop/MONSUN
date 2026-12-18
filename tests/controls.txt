@@ -41,13 +41,13 @@ tap SEL
 wait 30
 tap HOME
 wait 30
-turn ALGO 2
+midi B0 71 55
 wait 60
 expect p81 85
 turn K3 10
 wait 30
 shot ctl_vari.png
-turn ALGO 1
+midi B0 71 7F
 wait 60
 expect p81 127
 turn K3 10
@@ -128,7 +128,7 @@ wait 30
 tap HOME
 wait 30
 shot ctl_panel2.png
-turn ALGO 1
+midi B0 71 2A
 wait 60
 tap SEL
 wait 30
