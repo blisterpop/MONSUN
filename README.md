@@ -110,6 +110,10 @@ nothing: there is nothing to start.
 
 A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside the filter), then
 
+- **The order** of DIRT, MOD and TIME is yours, and saved with the sound: on the DIRT, MOD or TIME page hold **FX** for half a
+  second to pick that effect up (its block lifts on the screen), turn **SELECT** to move it along the chain, press **FX** again
+  to put it down (any other button puts it down too). A short FX press still steps through the pages. The DEST pages follow
+  each effect wherever it goes. With DIRT after MOD or TIME it runs on both sides (a little more CPU).
 - **DIRT** GAIN, LVL, MIX; nine types:
   - HARD CLIP: round at low GAIN, square at the top
   - FOLDBACK: sharp folds, lopsided as GAIN rises

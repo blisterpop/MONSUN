@@ -11,6 +11,16 @@ static const char *const LWAVE_NAME[MN_NLW] = {"TRI", "SQUARE", "PULSE 25", "TRA
 const char *const MN_MODE_NAME[MN_NMODES] = {"LFO", "ENV", "RANDOM", "STEP"};
 const char *const MN_X1_NAME[MN_NX1] = {"HARD CLIP", "FOLDBACK", "S-CURVE", "TRI CLIP", "SHRED", "FUZZ", "SPLIT",
                                            "GEIGER", "BIT CRUSH"};
+const uint8_t MN_FXORD[MN_NFXORD][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+const char *const MN_FXORD_NAME[MN_NFXORD] = {"D>M>T", "D>T>M", "M>D>T", "M>T>D", "T>D>M", "T>M>D"};
+int mn_fxord_find(const uint8_t *o)
+{
+    int i;
+    for (i = 0; i < MN_NFXORD; i++)
+        if (MN_FXORD[i][0] == o[0] && MN_FXORD[i][1] == o[1])
+            return i;
+    return 0;
+}
 const char *const MN_GEIGER_NAME[MN_NGEIGER] = {"CHEBY", "CHEBY 5", "STAIRS", "SAW", "PULSE", "RECT", "RANDOM", "HOLES"};
 const char *const MN_X2_NAME[MN_NX2] = {"CHORUS", "ENSEMBLE", "FLANGER", "TREMOLO", "VIBRATO"};
 const char *const MN_X3_NAME[MN_NX3] = {"DELAY", "TAPE", "PING PONG", "LARGE REV", "SOFT REV"};
@@ -125,7 +135,8 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"Saws Balance", "BALANCE", 0, MK_UNI, 0, 0},
     {"Noise", "NOISE", 64, MK_BIP, 0, 0},
     {"EG Curve", "CURVE", 64, MK_BIP, 0, 0},
-    {"EG Jitter", "JITT", 0, MK_UNI, 0, 0}
+    {"EG Jitter", "JITT", 0, MK_UNI, 0, 0},
+    {"FX Order", "ORDER", 0, MK_LIST, MN_NFXORD, MN_FXORD_NAME}
 };
 
 /* ------------------------------------------------------------- Umrechnungen --- */
