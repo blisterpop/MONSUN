@@ -705,7 +705,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
             rdt_l = (w - m) * k;
             rdt_r = (x3 == X3_LARGE ? w + m : w - m) * k;
         }
-        rfb = x3 == X3_LARGE ? 0.72f + 0.27f * nrm(p[P_X3FEED]) : 0.62f + 0.26f * nrm(p[P_X3FEED]);
+        rfb = x3 == X3_LARGE ? 0.72f + 0.27f * nrm(p[P_X3FEED]) : 0.70f + 0.28f * nrm(p[P_X3FEED]);   /* (SPIRALED: SOFT up to ~3 s, was ~0.5 s) */
         cdamp = x3 == X3_LARGE ? 0.2f : 0.4f;
         if (damp < -0.02f)
             cdamp += -damp * 0.5f;
@@ -964,8 +964,8 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
                             sl -= f->rdh;
                             srr -= f->rdh2;
                         }
-                        wl = sl * (x3 == X3_LARGE ? 0.9f : 1.2f);
-                        wr = srr * (x3 == X3_LARGE ? 0.9f : 1.2f);
+                        wl = sl * (x3 == X3_LARGE ? 0.9f : 2.1f);
+                        wr = srr * (x3 == X3_LARGE ? 0.9f : 2.1f);
                         if (e->drift_w > 0.0f || f->rd_fill) {   /* SPIRALED: DRFT (outside the reverb's loop: a frozen tail keeps its level) */
                             float lim = (float)f->rd_fill;
                             f->dr[f->rd_pos] = to16(wl);
