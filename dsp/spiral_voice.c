@@ -327,8 +327,8 @@ static inline float sp_wrap(float p)
 /* SPIRALED: a copy of a saw at its phase p plus an offset that runs away from it (d per sample) or, at d = 0, eases back
  * to the nearest whole cycle. -1 .. 1 */
 #define SAWS_GAIN 0.85f               /* (measured: about as loud as the Spiral) */
-#define NOISE_GAIN 0.6f               /* (SPIRALED: 9-12 dB lower at full than at first; hiss darker) */
-#define STEPS_GAIN 0.225f
+#define NOISE_GAIN 1.5f               /* (SPIRALED: at full about 8 dB under the Spiral; hiss darker) */
+#define STEPS_GAIN 0.56f
 static inline float saw_copy(float p, float *o, float d)
 {
     float q = *o + d;
