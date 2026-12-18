@@ -101,8 +101,12 @@ static void settings_load(void)
     edit = set.edit;
 }
 
+static uint8_t bk_hold;                  /* SPIRALED: a backup is streaming: no saving meanwhile */
+
 static void settings_save(void)
 {
+    if (bk_hold)
+        return;
     set.magic = SET_MAGIC;
     set.edit = edit;
     if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0)
@@ -956,6 +960,10 @@ static void slot_load(int s)
 static void slot_save(int s)
 {
     int b = s >= 8;
+    if (bk_hold) {                       /* SPIRALED: a backup is streaming */
+        app_say("BACKUP RUNNING", "TRY AGAIN");
+        return;
+    }
     *slot_patch(s) = edit;
     bank[b].magic = BANK_MAGIC;
     if (plat_store_save(OBJ_BANK_A + (uint32_t)b, &bank[b], sizeof bank[b]) != 0) {
@@ -2051,6 +2059,35 @@ void app_init(void)
     eng.bend_range = (float)set.bend;
     for (i = 0; i < NKEYS; i++)
         ui.key_note[i] = -1;
+}
+
+/* SPIRALED: backup and restore (app.h APP_BACKUP_OBJS; fm1-base device/backup.c) */
+int app_backup_playing(void)             /* a note sounds: no restore now */
+{
+    return eng.gate != 0;
+}
+
+void app_backup_flush(void)              /* what is not saved yet (the settings), saved before a backup */
+{
+    if (set_dirty)
+        settings_save();
+}
+
+void app_backup_hold(int on)
+{
+    bk_hold = (uint8_t)(on != 0);
+}
+
+void app_backup_restored(void)           /* everything from the flash again, as at power-on */
+{
+    bank_load(0);
+    bank_load(1);
+    settings_load();
+    set_dirty = 0;
+    mn_changed(&eng);
+    eng.bend_range = (float)set.bend;
+    ui.redraw |= R_ALL;
+    app_say("RESTORED", "FROM BACKUP");
 }
 
 static void midi_in(void)                /* im Audio-Interrupt: Noten, Pitch Bend, Clock, Transport */
