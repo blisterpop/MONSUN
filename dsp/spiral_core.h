@@ -237,7 +237,7 @@ typedef struct {
     int u_ftype;
     float u_drive, u_dmake, u_slope, u_bassf, u_bite, u_morph;
     float u_det, u_bal, det_o[2];        /* SPIRALED: the saw copies: DETUNE (octaves), BALANCE, how far each is from saw 2 */
-    float u_noise, nz_ph, nz_v;          /* SPIRALED: NOISE; the stepped side's clock and value */
+    float u_noise, nz_ph, nz_v, nz_lp;          /* SPIRALED: NOISE; the stepped side's clock and value */
     uint32_t nz_rs;
     float u_sub, sub_ph, u_asym, asym_dc, u_e1vel, u_e2vel;   /* SPIRALED: SUB, DIODE ASYM, EG VEL */
     int fz_drop;                         /* SPIRALED: TYPE went between a delay and a reverb: FREEZE has let go (the app clears it) */

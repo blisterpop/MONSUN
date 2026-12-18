@@ -327,8 +327,8 @@ static inline float sp_wrap(float p)
 /* SPIRALED: a copy of a saw at its phase p plus an offset that runs away from it (d per sample) or, at d = 0, eases back
  * to the nearest whole cycle. -1 .. 1 */
 #define SAWS_GAIN 0.85f               /* (measured: about as loud as the Spiral) */
-#define NOISE_GAIN 1.2f
-#define STEPS_GAIN 0.9f
+#define NOISE_GAIN 0.6f               /* (SPIRALED: 9-12 dB lower at full than at first; hiss darker) */
+#define STEPS_GAIN 0.225f
 static inline float saw_copy(float p, float *o, float d)
 {
     float q = *o + d;
@@ -563,7 +563,7 @@ static void voice_render(mn_engine *e, float *out, int n)
         int j, c = n - i < 8 ? n - i : 8;
         const float *md = e->md;
         float pitch, f1, cut, res, ffm, amp_base, velg, egl, comp = 1.0f, g = 0.0f, k = 0.0f;
-        float dup = 0.0f, ddn = 0.0f, balg = 1.0f, sawg = 0.0f, nzg = 0.0f;   /* SPIRALED: the saw copies, NOISE */
+        float dup = 0.0f, ddn = 0.0f, balg = 1.0f, sawg = 0.0f, nzg = 0.0f, nzk = 1.0f - mn_expf(-6.2831853f * 3000.0f / e->sr);   /* SPIRALED: the saw copies, NOISE */
         float mixg, r2 = 2.0f, inv = 1.0f, gh = 0.0f, kh = 0.0f, hpf = 0.0f, drv = e->u_drive, outg;
         int ft = e->u_ftype, hp_on = 0;
         mods_run(e, c);
@@ -594,7 +594,7 @@ static void voice_render(mn_engine *e, float *out, int n)
             sawg = (1.0f - (1.0f - b) * (1.0f - b)) * SAWS_GAIN;
         }
         if (e->u_noise != 0.0f)          /* (fine at the start) */
-            nzg = e->u_noise * e->u_noise * (e->u_noise > 0.0f ? NOISE_GAIN : STEPS_GAIN);
+            nzg = mn_abs(e->u_noise * e->u_noise * e->u_noise) * (e->u_noise > 0.0f ? NOISE_GAIN : STEPS_GAIN);   /* (steep: the first half only a touch) */
         mixg = e->u_vco * 0.62f;          /* (SPIRAL: VCO LEVEL = how hard the clipped Spiral drives the ladder) */
         /* der Filter: Cutoff, Key-Track, Hüllkurve, Velocity, Modulatoren */
         egl = mn_clamp(e->u_egl + md[D_EGL], -1.0f, 1.0f) * 7.0f;
@@ -644,8 +644,10 @@ static void voice_render(mn_engine *e, float *out, int n)
                         e->nz_ph -= (float)(int)e->nz_ph;
                         e->nz_v = (float)(int32_t)e->nz_rs * (1.0f / 2147483648.0f);
                     }
-                } else
-                    e->nz_v = (float)(int32_t)e->nz_rs * (1.0f / 2147483648.0f);
+                } else {                     /* (hiss: darker, rolled off from about 3 kHz) */
+                    e->nz_lp += ((float)(int32_t)e->nz_rs * (1.0f / 2147483648.0f) - e->nz_lp) * nzk;
+                    e->nz_v = e->nz_lp;
+                }
                 spv += e->nz_v * nzg;
             }
             if (e->u_sub != 0.0f) {          /* SPIRALED: SUB, an octave down, after the Spiral's clip, before the filter;
