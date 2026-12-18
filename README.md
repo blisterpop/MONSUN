@@ -118,7 +118,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
   - SHRED: rectified and folded; an octave up comes in at high GAIN
   - FUZZ: lopsided and starved: as a note dies away it sputters and gates
   - SPLIT: the lows stay clean, only the top folds; LVL is SPLIT, where it splits (100 Hz .. 2 kHz)
-  - GEIGER: read through a shape that GAIN (x1 .. x8) folds back and forth through; LVL is SHAPE (CHEBY, CHEBY 5, STAIRS, SAW,
+  - GEIGER: read through a shape that GAIN (x1 .. x16) folds back and forth through; LVL is SHAPE (CHEBY, CHEBY 5, STAIRS, SAW,
     PULSE, RECT, RANDOM, HOLES; between two it blends)
   - BIT CRUSH: GAIN is RATE (held 1 .. 32 samples, smoothly); LVL is BITS: middle CLEAN, left RAW, right FILT (a filter
     after it, darker the further right), down to 2 bits at either end

@@ -208,7 +208,7 @@ static inline float dist(mn_fx *f, const dirt_ctx *d, float x)
         return f->xo[1] + fold(hi * d->g) * 0.7f;
     }
     case X1_GEIGER: {                    /* SPIRALED: read through a shape (LVL picks it, between two it blends); past the
-                                          * ends it folds back, so more GAIN runs through the shape again (GAIN: x1 .. x8) */
+                                          * ends it folds back, so more GAIN runs through the shape again (GAIN: x1 .. x16) */
         float t = x * d->gg * 0.25f + 0.25f, u, fr, a, b;
         int k, s = (int)d->shape;
         float m = d->shape - (float)s;
@@ -491,7 +491,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     dirt_ctx dc;
     dc.type = x1;
     dc.g = 1.0f + gn * gn * 40.0f;
-    dc.gg = 1.0f + gn * gn * 7.0f;                          /* GEIGER: up to x8, not x41 (less of a wash) */
+    dc.gg = 1.0f + gn * gn * 15.0f;                         /* GEIGER: up to x16, not x41 (less of a wash) */
     dc.gn = gn;
     dc.lv = lv1;
     dc.bias = 0.6f * gn * gn;                               /* FOLDBACK */
