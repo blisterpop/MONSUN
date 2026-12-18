@@ -12,7 +12,7 @@
  *   EDIT       SET: GLIDE, VCO LVL, VCF TRACK, VCF FFM; nochmal: VCA LVL, LEGATO, GLIDE MODE, HP RES
  *   FX         DIRT, MOD, TIME (were FX1..FX3), FX MORE (nacheinander)
  *   GLO        TEMPO, VEL>CUT, VEL>VCA, DELAY SYNC; nochmal: die globalen Einstellungen
- *   SELECT     CUTOFF (immer)         ALGORITHM   (frei)         PRESET   die 16 Plätze
+ *   SELECT     CUTOFF (immer)         ALGORITHM   (FX pages)     PRESET   die 16 Plätze
  *   PLAY       FREEZE (short: while held; 0.5 s: latched)   SEQ   TAP TEMPO   REC   1 s halten: das Werks-Preset
  *   SAVE       speichern: PRESET wählt den Platz, SAVE nochmal speichert
  *   OCT- OCT+  die Oktave der Tasten
@@ -1235,14 +1235,7 @@ static void input(void)
                                           * ALGORITHM moves along the chain, then FX MORE */
         if (!ui.grab)
             page_set(fx_page_at(iclamp(fx_pos_of(ui.page) + e, 0, 3)));
-    } else if (e != 0) {                 /* SPIRALED: elsewhere ALGORITHM picks the filter */
-        int i = mn_list_index(P_FTYPE, edit.p[P_FTYPE]), j = iclamp(i + (e > 0 ? 1 : -1), 0, MN_NFT - 1);
-        if (j != i) {
-            edit.p[P_FTYPE] = (uint8_t)mn_list_value(P_FTYPE, j);
-            edited();
-        }
-        say_big(MN_FT_NAME[j], "FILTER");
-    }
+    }                                    /* (elsewhere ALGORITHM does nothing: the filter is K1 on FILTER, Jimmy 18 Dec) */
     if ((e = plat_enc(EN_PRESET)) != 0) {
         int s = ((ui.saving ? ui.save_slot : set.slot) + NSLOTS + (e > 0 ? 1 : NSLOTS - 1)) % NSLOTS;
         if (ui.saving) {
