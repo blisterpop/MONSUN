@@ -115,6 +115,26 @@ static void geiger_build(void)
         w = mn_abs(u) * 3.0f;                                                            /* HOLES */
         GEIGER_T[7][i] = w - (float)(int)w < 0.45f ? 1.4f * u : 0.0f;
     }
+    {   /* the jagged ones (STAIRS, SAW, PULSE, HOLES) a little rounded: two passes of a 9-point average, so they buzz
+         * rather than fizz */
+        static const int J[4] = {2, 3, 4, 7};
+        float tmp[257];
+        int j, pass;
+        for (j = 0; j < 4; j++)
+            for (pass = 0; pass < 2; pass++) {
+                for (i = 0; i <= 256; i++) {
+                    float sum = 0.0f;
+                    int k;
+                    for (k = -4; k <= 4; k++) {
+                        int q = i + k < 0 ? 0 : i + k > 256 ? 256 : i + k;
+                        sum += GEIGER_T[J[j]][q];
+                    }
+                    tmp[i] = sum * (1.0f / 9.0f);
+                }
+                for (i = 0; i <= 256; i++)
+                    GEIGER_T[J[j]][i] = tmp[i];
+            }
+    }
 }
 
 static inline float dc_block(mn_fx *f, float x)
@@ -128,7 +148,7 @@ static inline float dc_block(mn_fx *f, float x)
 /* SPIRALED: DIRT's settings for a block */
 typedef struct {
     int type;
-    float g, gn, lv, bq, rate, crk, lpc, xoc, shape, oct, bias;
+    float g, gg, gn, lv, bq, rate, crk, lpc, xoc, shape, oct, bias;
     float tb0, tb1, tb2, ta1, ta2;       /* TRI's peak */
     int crf;
 } dirt_ctx;
@@ -188,8 +208,8 @@ static inline float dist(mn_fx *f, const dirt_ctx *d, float x)
         return f->xo[1] + fold(hi * d->g) * 0.7f;
     }
     case X1_GEIGER: {                    /* SPIRALED: read through a shape (LVL picks it, between two it blends); past the
-                                          * ends it folds back, so more GAIN runs through the shape again and again */
-        float t = y * 0.25f + 0.25f, u, fr, a, b;
+                                          * ends it folds back, so more GAIN runs through the shape again (GAIN: x1 .. x8) */
+        float t = x * d->gg * 0.25f + 0.25f, u, fr, a, b;
         int k, s = (int)d->shape;
         float m = d->shape - (float)s;
         t -= (float)(int)t;
@@ -471,6 +491,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     dirt_ctx dc;
     dc.type = x1;
     dc.g = 1.0f + gn * gn * 40.0f;
+    dc.gg = 1.0f + gn * gn * 7.0f;                          /* GEIGER: up to x8, not x41 (less of a wash) */
     dc.gn = gn;
     dc.lv = lv1;
     dc.bias = 0.6f * gn * gn;                               /* FOLDBACK */
