@@ -130,7 +130,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
   - DEPTH: on TREMOLO deeper up to the middle, from there choppier; on VIBRATO deeper, and from the middle on unsteady too.
   - WIDTH: the stereo spread; on TREMOLO it sets left against right (full: auto-pan; 0: both together).
   - FEED: feedback, and **lo-fi** on a slower curve: left of the middle worn (dull, wavering), right of it crushed (low sample
-    rate, few bits). In the middle clean. TREMOLO and VIBRATO have no feedback: there the knob is MOD LOFI.
+    rate, few bits). In the middle clean. TREMOLO and VIBRATO have no feedback: there the knob is M LOFI.
 - **TIME** DELAY (left and right times), TAPE, PING PONG, LARGE REV, SOFT REV (PRE, SIZE; SOFT is darker and shorter, up to about 3 s, LARGE up to about 6 s): MIX; FEED and DAMP (- low-pass,
   + high-pass) on FX MORE. Delay times are free or in tempo (DLY SYNC: 1/2 .. 1/128), up to 1 s.
   - **TAPE** is mono, dark and a little noisy, with wow, flutter and saturation built in. Its times go further: 1/128 to 8 BARS with

@@ -406,13 +406,13 @@ static const char *knob_label(kdef d)
             return "DLY SYNC";
         if (ui.page == PG_FXP) {             /* FX MORE: welcher Block */
             if (d.id == P_X2WIDTH)
-                return "MOD WIDTH";
+                return "M WIDTH";   /* SPIRALED reface: short, like D TIME on a pedal */
             if (d.id == P_X2FEED)
-                return mn_list_index(P_X2TYPE, edit.p[P_X2TYPE]) >= X2_TREM ? "MOD LOFI" : "MOD FEED";
+                return mn_list_index(P_X2TYPE, edit.p[P_X2TYPE]) >= X2_TREM ? "M LOFI" : "M FEED";
             if (d.id == P_X3FEED)
-                return "TIME FEED";
+                return "T FEED";
             if (d.id == P_X3DAMP)
-                return "TIME DAMP";
+                return "T DAMP";
         }
         return MN_PARAMS[d.id].label;
     case K_LVL: return "LVL";
@@ -1263,26 +1263,31 @@ static void lights(void)
  * Regler mit gerändeltem Rock und gebürsteter Alukappe auf einem leuchtenden türkisen Ring, und unten das OLED in
  * seinem gelben Rahmen, hinter Glas, mit lebendigen, leuchtenden Kurven (das echte Ausgangssignal, der Cutoff, die
  * Hüllkurven und Modulatoren, wie sie gerade laufen). Alles kantengeglättet (ui_gfx.h). */
+/* SPIRALED reface (Dec 2026): "as if Ableton and Muji collaborated": a flat warm off-white panel, charcoal type,
+ * a deep red (#7F0019) and a dark blue (#1B1B38), dark gray knobs, no glow. The old names stay, with new colors:
+ * C_YEL = the red (what you touch), C_TEAL = the blue (the second color), C_WHITE = the ink. */
 #undef C_PANEL
-#define C_PANEL RGB(26, 26, 28)
+#define C_PANEL RGB(242, 240, 235)
 #undef C_YEL
-#define C_YEL RGB(255, 212, 32)
+#define C_YEL RGB(127, 0, 25)
 #undef C_YEL_DIM
-#define C_YEL_DIM RGB(96, 76, 10)
+#define C_YEL_DIM RGB(226, 200, 204)
 #undef C_TEAL
-#define C_TEAL RGB(96, 224, 216)
+#define C_TEAL RGB(27, 27, 56)
 #undef C_TEAL_DIM
-#define C_TEAL_DIM RGB(30, 62, 62)
+#define C_TEAL_DIM RGB(214, 211, 204)
 #undef C_WHITE
-#define C_WHITE RGB(238, 238, 240)
+#define C_WHITE RGB(43, 43, 42)
 #undef C_SUB
-#define C_SUB RGB(130, 132, 138)
+#define C_SUB RGB(138, 135, 128)
 #undef C_LINE
-#define C_LINE RGB(54, 54, 58)
+#define C_LINE RGB(214, 211, 204)
 #undef C_OLED_DIM
-#define C_OLED_DIM RGB(78, 82, 86)
+#define C_OLED_DIM RGB(138, 135, 128)
 #undef C_RED
-#define C_RED RGB(255, 72, 56)
+#define C_RED RGB(127, 0, 25)
+#define C_KNOB RGB(74, 73, 71)
+#define C_TINT RGB(230, 227, 220)
 
 #include "ui_gfx.h"
 
@@ -1322,85 +1327,47 @@ static void rrect(int32_t x, int32_t y, int32_t w, int32_t h, float rad, col3 to
     }
 }
 
-/* eine Linie mit weißem Kern und farbigem Schein */
-static void neon(float x0, float y0, float x1, float y1, col3 halo, float a)
+/* SPIRALED reface: one thin line in the given color (was a white core with a colored halo) */
+static void neon(float x0, float y0, float x1, float y1, col3 c, float a)
 {
-    aa_line(x0, y0 - 1.0f, x1, y1 - 1.0f, halo, a * 0.35f);
-    aa_line(x0, y0 + 1.0f, x1, y1 + 1.0f, halo, a * 0.35f);
-    aa_line(x0, y0 - 2.0f, x1, y1 - 2.0f, halo, a * 0.10f);
-    aa_line(x0, y0 + 2.0f, x1, y1 + 2.0f, halo, a * 0.10f);
-    aa_line(x0, y0, x1, y1, mix3(halo, rgb3(255, 255, 255), 0.65f), a);
+    aa_line(x0, y0, x1, y1, c, a);
 }
 
-/* eine Fläche unter einer Kurve: von oben (deutlich) nach unten (verschwindend) */
+/* SPIRALED reface: no fill under the curves */
 static void fill_col(int32_t x, float ytop, float ybase, col3 c, float a)
 {
-    int32_t y, y0 = (int32_t)(ytop < ybase ? ytop : ybase), y1 = (int32_t)(ytop < ybase ? ybase : ytop);
-    float span = (float)(y1 - y0) + 1.0f;
-    for (y = y0; y <= y1; y++)
-        px_blend(x, y, c, a * (1.0f - (float)(y - y0) / span * 0.85f));
+    (void)x; (void)ytop; (void)ybase; (void)c; (void)a;
 }
 
 /* ---- der Regler ---- */
 static void knob_pro(float cx, float cy, float r, float v, int hot, int bip)
-{
-    float va = -135.0f + 270.0f * sat01(v), rr = r + 7.0f, a0 = bip ? 0.0f : -135.0f, rc = r * 0.62f;
+{                                        /* SPIRALED reface: a flat dark gray disc with a light pointer; the value as a
+                                          * solid arc around it (red; blue on the two-way knobs), no glow */
+    float va = -135.0f + 270.0f * sat01(v), a0 = bip ? 0.0f : -135.0f, rd = r * 0.72f, rr = r + 3.0f;
     float ux = fm_sinf(va * 0.0174533f), uy = -fm_cosf(va * 0.0174533f);
-    col3 acc = c3(hot ? C_YEL : C_TEAL);
-    int32_t x, y, R = (int32_t)(r + 5.0f);
-    /* der Ring: die Spur, der Wert mit Schein, ein Lichtpunkt am Ende */
-    ring_arc(cx, cy, rr, 3.0f, -135.0f, 135.0f, c3(C_TEAL_DIM), 1.0f, 0.0f);
+    col3 acc = c3(bip ? C_TEAL : C_YEL), disc = c3(C_KNOB), pnt = c3(C_PANEL);
+    int32_t x, y, R = (int32_t)(rd + 2.0f);
+    (void)hot;
+    ring_arc(cx, cy, rr, 2.5f, -135.0f, 135.0f, c3(C_LINE), 1.0f, 0.0f);
     if (fabsf_(va - a0) > 0.8f)
-        ring_arc(cx, cy, rr, 3.0f, va < a0 ? va : a0, va < a0 ? a0 : va, acc, 1.0f, hot ? 6.0f : 4.0f);
-    bloom(cx + ux * rr, cy + uy * rr, hot ? 7.0f : 5.0f, acc, hot ? 0.9f : 0.6f);
-    aa_disc(cx + ux * rr, cy + uy * rr, 1.6f, rgb3(255, 255, 255), 0.95f);
-    /* Schatten, Rock, Kappe, Zeiger: ein Durchgang */
+        ring_arc(cx, cy, rr, 2.5f, va < a0 ? va : a0, va < a0 ? a0 : va, acc, 1.0f, 0.0f);
     for (y = (int32_t)cy - R; y <= (int32_t)cy + R; y++)
         for (x = (int32_t)cx - R; x <= (int32_t)cx + R; x++) {
-            float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, d = fm_sqrtf(dx * dx + dy * dy);
-            float sdx = dx - 1.5f, sdy = dy - 2.5f, sd = fm_sqrtf(sdx * sdx + sdy * sdy), cov, an, lam, proj, perp;
-            col3 c;
-            if (!px_ok(x, y))
+            float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, d = fm_sqrtf(dx * dx + dy * dy), proj, perp;
+            col3 c = disc;
+            if (!px_ok(x, y) || d > rd + 0.5f)
                 continue;
-            if (sd < r + 3.0f)               /* der Schatten nach rechts unten */
-                px_blend(x, y, rgb3(0, 0, 0), sat01((r + 3.0f - sd) / 4.5f) * 0.55f);
-            if (d > r + 0.5f)
-                continue;
-            cov = sat01(r - d + 0.5f);
-            an = ang_deg(dx, dy);
-            lam = d > 0.5f ? -(dx + dy) * 0.7071f / d : 0.0f;   /* Licht von links oben */
-            if (d > rc) {                    /* der Rock: gerändelt, oben heller */
-                float kn = fm_cosf(an * 0.0174533f * 28.0f), edge = sat01((d - (r - 1.6f)) / 1.6f);
-                float g = 24.0f + 16.0f * lam + 7.0f * kn - 10.0f * edge + 26.0f * sat01(1.0f - (d - rc) / 1.4f) * sat01(lam + 0.3f);
-                c = rgb3(g, g, g + 2.0f);
-            } else {                         /* die Kappe: gebürstetes Aluminium mit Lichtband */
-                float br = fm_cosf((an + 45.0f) * 0.0349066f), g = 150.0f + 62.0f * br * br * (br > 0 ? 1.0f : 0.55f)
-                                                                     - 28.0f * (d / rc) + 18.0f * lam;
-                if (d > rc - 1.1f)
-                    g = 92.0f + 40.0f * lam;  /* der Rand der Kappe */
-                c = rgb3(g, g, g + 4.0f);
-            }
-            /* der Zeiger: weiß auf dem Rock, eine Kerbe in der Kappe */
             proj = dx * ux + dy * uy;
             perp = fabsf_(dx * uy - dy * ux);
-            if (proj > r * 0.18f && proj < r - 1.2f) {
-                float pc = sat01(1.25f - perp);
-                if (pc > 0.0f)
-                    c = mix3(c, d > rc ? rgb3(250, 250, 250) : rgb3(40, 40, 44), pc * (d > rc ? 1.0f : 0.8f));
-            }
-            px_blend(x, y, c, cov);
+            if (proj > -0.5f && proj < rd - 1.5f)
+                c = mix3(c, pnt, sat01(1.3f - perp));
+            px_blend(x, y, c, sat01(rd - d + 0.5f));
         }
 }
 
 /* ---- ein Wertschild unter dem Regler ---- */
 static void value_pill(int32_t cx, int32_t y, const char *t, int hot)
-{
-    int32_t w = text_w(&FONT_XS, t) + 12;
-    if (w < 40)
-        w = 40;
-    if (hot)
-        rrect(cx - w / 2 - 1, y - 1, w + 2, 17, 8.5f, c3(C_YEL), c3(C_YEL_DIM), 0.85f);
-    rrect(cx - w / 2, y, w, 15, 7.5f, rgb3(10, 10, 12), rgb3(18, 18, 20), 1.0f);
+{                                        /* SPIRALED reface: just the value (red while you turn it) */
     ctext(cx, y + 2, &FONT_XS, t, hot ? C_YEL : C_WHITE);
 }
 
@@ -1437,18 +1404,13 @@ static void group_of(int pg, int *i, int *n)
 
 static void oled_bezel(void)
 {
-    rrect(2, 0, 236, 100, 8.0f, rgb3(255, 226, 70), rgb3(196, 150, 6), 1.0f);   /* der gelbe Rahmen */
-    rrect(5, 3, 230, 94, 5.0f, rgb3(10, 10, 12), rgb3(0, 0, 0), 1.0f);         /* das schwarze Glas */
+    int32_t x;                           /* SPIRALED reface: no frame, a hairline across the top */
+    for (x = 8; x < 232; x++)
+        px_blend(x, 0, c3(C_WHITE), 0.8f);
 }
 
-static void oled_glass(void)             /* ein Hauch Spiegelung oben auf dem Glas */
+static void oled_glass(void)             /* SPIRALED reface: no glass */
 {
-    int32_t x, y;
-    for (y = OY0; y < OY0 + 22; y++) {
-        float a = 0.045f * (1.0f - (float)(y - OY0) / 22.0f);
-        for (x = OX0 + 2; x < OX1 - 2; x++)
-            px_glow(x, y, rgb3(255, 255, 255), a * (0.6f + 0.4f * (float)(OX1 - x) / 226.0f) * 0.25f);
-    }
 }
 
 static void oled_grid(void)              /* ein feines Raster wie auf einem Oszilloskop */
@@ -1456,14 +1418,14 @@ static void oled_grid(void)              /* ein feines Raster wie auf einem Oszi
     int32_t x, y;
     for (y = 14; y <= 86; y += 12)
         for (x = 12; x <= 228; x += 4)
-            px_blend(x, y, rgb3(60, 90, 90), y == 50 ? 0.55f : 0.28f);
+            px_blend(x, y, c3(C_LINE), y == 50 ? 1.0f : 0.6f);   /* SPIRALED reface: faint dots */
 }
 
 static void oled_title(const char *a, const char *b)
 {
     int32_t x = cv_text(12, 7, &FONT_XS, a, C_OLED_DIM);
     if (b)
-        text_glow(x + 6, 7, &FONT_XS, b, C_WHITE, RGB(20, 60, 60));
+        cv_text(x + 6, 7, &FONT_XS, b, C_WHITE);
 }
 
 /* eine Wellenform-Vorschau (ohne Signal: so sieht die WAVE-Stellung aus) */
@@ -1493,7 +1455,7 @@ static void oled_scope(void)             /* PANEL: das echte Ausgangssignal, auf
     uint32_t w = scope_w, i, start = w - 240u, best = w - 240u;
     float pk = 0.0f, g, px = 0, py = 0;
     int j;
-    col3 teal = c3(C_TEAL);
+    col3 teal = c3(C_WHITE);             /* SPIRALED reface: the ink line */
     for (i = w - 600u; i != w - 240u; i++) {   /* der letzte steigende Nulldurchgang vor dem Fenster */
         float a = scope_ring[(i - 1u) % SCOPE_N], b = scope_ring[i % SCOPE_N];
         if (a <= 0.0f && b > 0.0f)
@@ -1531,7 +1493,7 @@ static void oled_filter(void)            /* die Filterkurve, wie sie gerade wirk
     int ft = mn_list_index(P_FTYPE, edit.p[P_FTYPE]);
     float slope = ft == FT_LADDER ? 24.0f - 12.0f * (float)edit.p[P_FSLOPE] / 127.0f : ft == FT_DIODE ? 24.0f : 12.0f;
     float morph = (float)edit.p[P_FMORPH] / 127.0f, hq = (float)edit.p[P_HPRES] / 127.0f;
-    col3 teal = c3(C_TEAL), yel = c3(C_YEL);
+    col3 teal = c3(C_WHITE), yel = c3(C_YEL);   /* SPIRALED reface: ink curve, red marks */
     int32_t x, y;
     fc = eng.cut_hz > 0.0f && eng.ae.stage ? sat01(fm_log2f(eng.cut_hz / 20.0f) / 10.0f) : knob;
     if (ft == FT_MS20 && edit.p[P_FWIDTH]) {   /* SPIRALED: WIDTH: the high pass under the cutoff */
@@ -1540,7 +1502,7 @@ static void oled_filter(void)            /* die Filterkurve, wie sie gerade wirk
     }
     oled_grid();
     for (y = 12; y < 90; y += 3)         /* der Regler: gestrichelt */
-        px_blend(14 + (int32_t)(knob * 212.0f), y, yel, 0.35f);
+        px_blend(14 + (int32_t)(knob * 212.0f), y, yel, 0.6f);
     for (x = 0; x <= 212; x++) {
         float f = (float)x / 212.0f, d = (f - fc) * 10.0f, db, yy, bump;
         bump = d < 0.0f ? q * 18.0f * fm_exp2f(d * 3.0f) : q * 18.0f * fm_exp2f(-d * 6.0f);
@@ -1573,7 +1535,7 @@ static void oled_filter(void)            /* die Filterkurve, wie sie gerade wirk
     }
     if (q > 0.08f) {                     /* die Resonanzspitze glüht */
         bloom(peak_x, peak_y, 6.0f + q * 6.0f, yel, 0.5f + 0.4f * q);
-        aa_disc(peak_x, peak_y, 2.0f, rgb3(255, 255, 230), 1.0f);
+        aa_disc(peak_x, peak_y, 2.0f, yel, 1.0f);
     }
     {
         char t[16], a[20] = "";
@@ -1669,7 +1631,7 @@ static void env_curve(int filt, float tot, col3 line)
         else
             x = xs + (xr - xs) * sat01(1.0f - lv / (sl > 0.02f ? sl : 0.02f));
         bloom(x, Y0 + H - lv * H, 9.0f, yel, 0.9f);
-        aa_disc(x, Y0 + H - lv * H, 2.2f, rgb3(255, 255, 230), 1.0f);
+        aa_disc(x, Y0 + H - lv * H, 2.2f, yel, 1.0f);
     }
 }
 
@@ -1677,11 +1639,11 @@ static void oled_env(int filt)
 {
     float w[4];
     oled_grid();
-    env_curve(filt, env_parts(filt, w), c3(C_TEAL));
+    env_curve(filt, env_parts(filt, w), c3(C_WHITE));
     oled_title(filt ? "EG1 (FILT) ADSR" : "EG2 (AMP) ADSR", 0);
 }
 
-/* SPIRALED: EG TIME: both, on the same scale (EG1 yellow, EG2 teal) */
+/* SPIRALED: EG TIME: both, on the same scale (EG1 red, EG2 blue) */
 static void oled_egt(void)
 {
     float w[4], a = env_parts(1, w), b = env_parts(0, w), tot = a > b ? a : b;
@@ -1704,13 +1666,13 @@ static void oled_dest(int m, const char *who, const char *right)
         int v = edit.lvl[m][i], sel = i == ui.dest[m];
         int32_t x = 12 + (j % 2) * 112, y = 20 + (j / 2) * (modp ? 16 : 10), w = (v - 64) * (modp ? 20 : 32) / 63;
         col3 c = sel ? yel : teal;
-        cv_text(x, y, &FONT_XS, MN_DEST_NAME[i], sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);
+        cv_text(x, y, modp ? &FONT_XS : &FONT_T, MN_DEST_NAME[i], sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);   /* SPIRALED reface: the small type where rows are 10 px */
         int32_t mid = x + (modp ? 80 : 66), half = modp ? 20 : 32;   /* SPIRALED: LFO1 RATE needs the room */
-        px_blend(mid, y + 5, rgb3(90, 90, 96), 1.0f);
-        aa_line((float)(mid - half), (float)y + 5.5f, (float)(mid + half), (float)y + 5.5f, rgb3(50, 54, 58), 1.0f);
+        px_blend(mid, y + 5, c3(C_SUB), 1.0f);
+        aa_line((float)(mid - half), (float)y + 5.5f, (float)(mid + half), (float)y + 5.5f, c3(C_LINE), 1.0f);
         if (w) {
             int32_t a0 = w > 0 ? mid : mid + w;
-            rrect(a0, y + 3, w > 0 ? w : -w, 5, 2.5f, c, mix3(c, rgb3(0, 0, 0), 0.3f), 1.0f);
+            rrect(a0, y + 3, w > 0 ? w : -w, 5, 2.5f, c, c, 1.0f);
             bloom((float)(w > 0 ? a0 + w : a0), (float)y + 5.5f, 5.0f, c, sel ? 0.8f : 0.4f);
         }
     }
@@ -1737,8 +1699,7 @@ static void oled_mod(int m, int dest_page)
             col3 c = i == ui.msel[m] ? yel : teal;
             float al = i == cur ? 1.0f : 0.55f;
             if (h > 0)
-                rrect(x + 1, 88 - h, w - 3, h + 1, 2.0f, mix3(c, rgb3(255, 255, 255), i == cur ? 0.35f : 0.0f),
-                      mix3(c, rgb3(0, 0, 0), 0.55f), al);
+                rrect(x + 1, 88 - h, w - 3, h + 1, 2.0f, c, c, al * (i == cur ? 1.0f : 0.6f));
             if (i == cur)
                 bloom((float)x + (float)w * 0.5f, (float)(88 - h), 10.0f, c, 0.8f);
         }
@@ -1756,13 +1717,13 @@ static void oled_mod(int m, int dest_page)
             if (x) {
                 for (c = (int32_t)px; c < (int32_t)nx; c++)
                     fill_col(c, py + (ny - py) * ((float)c - px) / (nx - px), 50.0f, teal, 0.16f);
-                neon(px, py, nx, ny, teal, 1.0f);
+                neon(px, py, nx, ny, c3(C_WHITE), 1.0f);
             }
             px = nx;
             py = ny;
         }
         bloom(px, py, 9.0f, yel, 0.9f);
-        aa_disc(px, py, 2.2f, rgb3(255, 255, 230), 1.0f);
+        aa_disc(px, py, 2.2f, yel, 1.0f);
         oled_title(t, MN_MODE_NAME[mode]);
     }
 }
@@ -1782,9 +1743,9 @@ static void oled_fx(void)                /* die Kette FX1 -> FX2 -> FX3: die Bl�
         const char *nm = b == 0 ? MN_X1_NAME[mn_list_index(P_X1TYPE, edit.p[P_X1TYPE])]
                          : b == 1 ? MN_X2_NAME[mn_list_index(P_X2TYPE, edit.p[P_X2TYPE])]
                                   : MN_X3_NAME[mn_list_index(P_X3TYPE, edit.p[P_X3TYPE])];
-        if (on)
-            rrect(x - 1, 17 + y0, 68, 52, 7.0f, yel, mix3(yel, rgb3(0, 0, 0), up ? 0.0f : 0.5f), 0.9f);
-        rrect(x, 18 + y0, 66, 50, 6.0f, mix3(rgb3(14, 22, 24), up ? yel : teal, lit * 0.25f), rgb3(6, 8, 10), 1.0f);
+        if (on)                          /* SPIRALED reface: a red edge on the block you are on; flat tint */
+            rrect(x - 1, 17 + y0, 68, 52, 7.0f, yel, yel, 1.0f);
+        rrect(x, 18 + y0, 66, 50, 6.0f, mix3(c3(C_TINT), up ? yel : teal, lit * 0.10f), mix3(c3(C_TINT), up ? yel : teal, lit * 0.10f), 1.0f);
         if (lit > 0.01f)
             bloom((float)x + 33.0f, 43.0f + (float)y0, 26.0f, up ? yel : teal, lit * 0.35f);
         if (on)
@@ -1792,11 +1753,11 @@ static void oled_fx(void)                /* die Kette FX1 -> FX2 -> FX3: die Bl�
         else
             ctext(x + 33, 23 + y0, &FONT_XS, T[b], C_OLED_DIM);
         ctext(x + 33, 42 + y0, &FONT_XS, nm, mix || up ? C_WHITE : C_OLED_DIM);
-        rrect(x + 4, 76, 58, 5, 2.5f, rgb3(30, 34, 36), rgb3(30, 34, 36), 1.0f);
+        rrect(x + 4, 76, 58, 5, 2.5f, c3(C_LINE), c3(C_LINE), 1.0f);
         if (mix)
-            rrect(x + 4, 76, 4 + mix * 54 / 127, 5, 2.5f, mix3(teal, rgb3(255, 255, 255), 0.3f), teal, 1.0f);
+            rrect(x + 4, 76, 4 + mix * 54 / 127, 5, 2.5f, teal, teal, 1.0f);
         if (i < 2) {
-            neon((float)(x + 67), 43.0f, (float)(x + 75), 43.0f, teal, 0.9f);
+            neon((float)(x + 67), 43.0f, (float)(x + 75), 43.0f, c3(C_WHITE), 0.9f);
         }
     }
     cv_text(12, 84, &FONT_XS, "MIX", C_OLED_DIM);
@@ -1807,7 +1768,7 @@ static void oled_glo(void)
     char t[32] = "";
     col3 teal = c3(C_TEAL);
     int_text((int32_t)(mn_bpm(&eng) + 0.5f), t);
-    text_glow(14, 10, &APP_BIG_FONT, t, C_WHITE, RGB(20, 70, 70));
+    cv_text(14, 10, &APP_BIG_FONT, t, C_WHITE);
     cv_text(16 + text_w(&APP_BIG_FONT, t), 28, &FONT_XS, eng.ext ? "BPM  MIDI CLOCK" : "BPM", C_TEAL);
     cv_text(130, 12, &FONT_XS, "KEYS", C_OLED_DIM);
     {
@@ -1825,9 +1786,9 @@ static void oled_glo(void)
         if (eng.eco)
             text_cat(c, "  ECO");
         cv_text(14, 56, &FONT_XS, c, cpu > 80u ? C_RED : C_WHITE);
-        rrect(14, 70, 212, 6, 3.0f, rgb3(30, 34, 36), rgb3(30, 34, 36), 1.0f);
+        rrect(14, 70, 212, 6, 3.0f, c3(C_LINE), c3(C_LINE), 1.0f);
         rrect(14, 70, 6 + (int32_t)(cpu > 100u ? 100u : cpu) * 206 / 100, 6, 3.0f,
-              cpu > 80u ? c3(C_RED) : mix3(teal, rgb3(255, 255, 255), 0.3f), cpu > 80u ? c3(C_RED) : teal, 1.0f);
+              cpu > 80u ? c3(C_RED) : teal, cpu > 80u ? c3(C_RED) : teal, 1.0f);
     }
     cv_text(14, 82, &FONT_XS, "SPIRALED V" APP_VERSION, C_OLED_DIM);
 }
@@ -1841,7 +1802,7 @@ static void oled_save(void)
     t[5] = 0;
     bloom(120.0f, 40.0f, 60.0f, c3(C_YEL), 0.18f);
     text_glow(120 - text_w(&FONT_B, "SAVE") / 2, 12, &FONT_B, "SAVE", C_YEL, C_YEL_DIM);
-    text_glow(120 - text_w(&APP_BIG_FONT, t) / 2, 32, &APP_BIG_FONT, t, C_WHITE, RGB(40, 40, 40));
+    cv_text(120 - text_w(&APP_BIG_FONT, t) / 2, 32, &APP_BIG_FONT, t, C_WHITE);
     ctext(120, 66, &FONT_XS, p->name, C_OLED_DIM);
     ctext(120, 80, &FONT_XS, "PRESET: SLOT   SAVE: OK", C_OLED_DIM);
 }
@@ -1890,10 +1851,10 @@ static void draw_oled(void)
 static void draw_battery(float x, float y)
 {
     int b = plat_battery(), i;
-    col3 teal = c3(C_TEAL), frame = b < 0 ? rgb3(70, 72, 76) : rgb3(170, 172, 178);
+    col3 teal = c3(C_WHITE), frame = b < 0 ? c3(C_LINE) : c3(C_WHITE);   /* SPIRALED reface: ink, low = red */
     float w = 19.0f, h = 8.0f;
-    rrect((int32_t)x, (int32_t)y, (int32_t)w, (int32_t)h, 2.0f, frame, mix3(frame, rgb3(0, 0, 0), 0.25f), 1.0f);
-    rrect((int32_t)x + 1, (int32_t)y + 1, (int32_t)w - 2, (int32_t)h - 2, 1.5f, rgb3(10, 10, 12), rgb3(16, 16, 18), 1.0f);
+    rrect((int32_t)x, (int32_t)y, (int32_t)w, (int32_t)h, 2.0f, frame, frame, 1.0f);
+    rrect((int32_t)x + 1, (int32_t)y + 1, (int32_t)w - 2, (int32_t)h - 2, 1.5f, c3(C_PANEL), c3(C_PANEL), 1.0f);
     rrect((int32_t)(x + w), (int32_t)y + 2, 2, (int32_t)h - 4, 0.8f, frame, frame, 1.0f);   /* der Pol */
     if (b == 4) {                        /* USB: ein Blitz, der Akku wird geladen oder nicht gebraucht */
         aa_line(x + 10.5f, y + 1.5f, x + 7.5f, y + 4.2f, teal, 1.0f);
@@ -1915,7 +1876,7 @@ static void draw_battery(float x, float y)
         col3 c = b == 1 ? c3(C_YEL) : teal;
         int on = i < b;
         rrect((int32_t)x + 2 + i * 5, (int32_t)y + 2, 4, (int32_t)h - 4, 0.8f,
-              on ? mix3(c, rgb3(255, 255, 255), 0.25f) : rgb3(34, 36, 38), on ? c : rgb3(28, 30, 32), 1.0f);
+              on ? c : c3(C_PANEL), on ? c : c3(C_PANEL), 1.0f);
     }
     if (b >= 1)
         bloom(x + 2.0f + (float)b * 2.5f, y + 4.0f, 7.0f, b == 1 ? c3(C_YEL) : teal, 0.18f);
@@ -1924,7 +1885,7 @@ static void draw_battery(float x, float y)
 /* ---- der Kopf: der Name leuchtet, der Platz, ein Pegel, das Tempo, der Transport ---- */
 static void draw_head(uint32_t now)
 {
-    col3 teal = c3(C_TEAL), yel = c3(C_YEL);
+    col3 yel = c3(C_YEL);
     char t[24];
     int32_t x;
     cv_begin(240, 30, C_PANEL);
@@ -1933,30 +1894,23 @@ static void draw_head(uint32_t now)
         x = cv_text(8, 3, &FONT_B, ui.msg[0], C_WHITE);
         text_glow(x + 8, 3, &FONT_B, ui.msg[1], C_YEL, C_YEL_DIM);
     } else {
-        bloom(36.0f, 11.0f, 34.0f, yel, 0.10f);   /* der Name leuchtet */
-        text_glow(8, 2, &FONT_B, "SPIRALED", C_YEL, C_YEL_DIM);
-
-        x = 8 + text_w(&FONT_B, "SPIRALED");
-        cv_text(x + 6, 4, &FONT_XS, "MONO", C_WHITE);
-        cv_text(x + 6, 14, &FONT_XS, "SYNTH", C_SUB);
-        /* der Platz als Schild */
+        cv_text(8, 2, &FONT_B, "SPIRALED", C_WHITE);   /* SPIRALED reface: the name in ink; no MONO SYNTH */
+        /* der Platz als Schild (SPIRALED reface: a hairline box; red when edited) */
         t[0] = (char)('0' + (set.slot + 1) / 10);
         t[1] = (char)('0' + (set.slot + 1) % 10);
         t[2] = set.edited ? '*' : 0;
         t[3] = 0;
-        rrect(124, 6, 30, 18, 6.0f, set.edited ? mix3(yel, rgb3(0, 0, 0), 0.55f) : rgb3(56, 58, 62), rgb3(14, 14, 16), 1.0f);
-        rrect(125, 7, 28, 16, 5.0f, rgb3(16, 16, 18), rgb3(8, 8, 10), 1.0f);
+        rrect(124, 6, 30, 18, 3.0f, set.edited ? yel : c3(C_WHITE), set.edited ? yel : c3(C_WHITE), 1.0f);
+        rrect(125, 7, 28, 16, 2.0f, c3(C_PANEL), c3(C_PANEL), 1.0f);
         ctext(139, 9, &FONT_XS, t, set.edited ? C_YEL : C_WHITE);
-        /* der Pegel: acht Segmente, türkis, gelb, rot */
+        /* der Pegel: acht Segmente (SPIRALED reface: ink, the last red) */
         {
             float pk = out_peak, lv = fm_sqrtf(pk < 1.0f ? pk : 1.0f) * 8.0f;
             int i;
             for (i = 0; i < 8; i++) {
-                col3 c = i < 5 ? teal : i < 7 ? yel : c3(C_RED);
+                col3 c = i < 7 ? c3(C_WHITE) : yel;
                 int on = (float)i < lv;
-                rrect(160 + i * 4, 9, 3, 12, 1.0f, on ? c : rgb3(40, 42, 44), on ? mix3(c, rgb3(0, 0, 0), 0.3f) : rgb3(30, 32, 34), 1.0f);
-                if (on)
-                    px_glow(161 + i * 4, 8, c, 0.4f);
+                rrect(160 + i * 4, 9, 2, 12, 0.5f, on ? c : c3(C_LINE), on ? c : c3(C_LINE), 1.0f);
             }
         }
         t[0] = 0;
@@ -1964,11 +1918,9 @@ static void draw_head(uint32_t now)
         cv_text(212 - text_w(&FONT_XS, t), 9, &FONT_XS, t, eng.ext ? C_TEAL : C_WHITE);
     }
     draw_battery(9.0f, 19.0f);           /* der Akku, unter dem Namen, auf jeder Seite (auch bei Meldungen) */
-    /* die Kante: eine gelbe Linie, die zu den Seiten verlischt */
-    for (x = 4; x < 236; x++) {
-        float d = ((float)x - 120.0f) / 116.0f;
-        px_blend(x, 29, yel, 0.55f * (1.0f - d * d));
-    }
+    /* die Kante (SPIRALED reface: a hairline) */
+    for (x = 8; x < 232; x++)
+        px_blend(x, 29, c3(C_WHITE), 0.8f);
     cv_blit(0, 0);
 }
 
@@ -1990,7 +1942,7 @@ static void draw_mid(uint32_t now)
             bloom(x, 7.5f, 5.0f, c3(C_YEL), 0.8f);
             aa_disc(x, 7.5f, 2.4f, c3(C_YEL), 1.0f);
         } else {
-            aa_disc(x, 7.5f, 2.0f, rgb3(70, 72, 76), 1.0f);
+            aa_disc(x, 7.5f, 2.0f, c3(C_LINE), 1.0f);
         }
     }
     if (now < ui.big_until) {
@@ -2035,14 +1987,14 @@ static void intro_scene(float t, int32_t y0, int32_t h)
         float y = fmod_pos(t * sp + (float)((s >> 4) % 300u), 300.0f) - 30.0f, a = 0.10f + 0.22f * (float)((s >> 20) % 10u) / 10.0f;
         if (y + len < (float)y0 || y > (float)(y0 + h))
             continue;
-        aa_line(x, y, x - len * 0.25f, y + len, mix3(teal, rgb3(255, 255, 255), 0.4f), a * (1.0f - 0.6f * logo));
+        aa_line(x, y, x - len * 0.25f, y + len, teal, a * (1.0f - 0.6f * logo));
     }
     for (i = 0; i < 5; i++) {            /* der Wirbel */
         float r = (14.0f + (float)i * 11.0f) * ease, rot = t * (110.0f + 45.0f * (float)i) * (i & 1 ? -1.0f : 1.0f) + (float)i * 70.0f;
         if (r < 2.0f || 96.0f + r < (float)y0 - 8.0f || 96.0f - r > (float)(y0 + h) + 8.0f)
             continue;
         ring_arc(120.0f, 96.0f, r, i == 0 ? 3.5f : 3.0f, rot, rot + 200.0f + (float)i * 15.0f,
-                 i & 1 ? mix3(teal, rgb3(0, 0, 0), 0.45f) : teal, ease, 5.0f);
+                 i & 1 ? mix3(teal, c3(C_PANEL), 0.45f) : teal, ease, 0.0f);
     }
     if (96 + 30 > y0 && 96 - 30 < y0 + h) {
         bloom(120.0f, 96.0f, 26.0f + 6.0f * fm_sinf(t * 9.0f), yel, 0.55f * ease);
@@ -2055,7 +2007,7 @@ static void intro_scene(float t, int32_t y0, int32_t h)
         text_glow(120 - text_w(&APP_BIG_FONT, "SPIRALED") / 2, 160, &APP_BIG_FONT, "SPIRALED", cc, halo);
     }
     if (sub > 0.0f) {
-        ctext(120, 198, &FONT_XS, "MONO SYNTHESIZER", c565(mix3(c3(C_PANEL), c3(C_WHITE), sub)));
+        ctext(120, 198, &FONT_XS, "SYNTHESIZER", c565(mix3(c3(C_PANEL), c3(C_WHITE), sub)));
         {
             int32_t x;
             for (x = 60; x < 180; x++) {
