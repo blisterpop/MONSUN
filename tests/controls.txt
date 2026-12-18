@@ -1,13 +1,16 @@
-# SPIRALED controls batch: SET K2 SUB (p91), EG DEST K3 LOOP / K4 VEL (p92..p95), CHARACTER K3: VARI BASS (p84),
+# SPIRALED controls batch: SUB (p91; SPIRAL 2 K3, was SET K2), EG DEST K3 LOOP / K4 VEL (p92..p95), CHARACTER K3: VARI BASS (p84),
 # DIODE ASYM (p96); SEQ: 3+ taps = TEMPO; PLAY: FREEZE, short = while held, 0.5 s = latched
 wait 2600
-tap EDIT
+tap HOME
 wait 30
-expect page 10
-turn K2 10
+tap HOME
 wait 30
+expect page 18
+turn K3 10
+wait 30
+expect p91 74
 shot ctl_set_sub_sine.png
-turn K2 -30
+turn K3 -30
 wait 30
 shot ctl_set_sub_sqr.png
 key 7 down 100

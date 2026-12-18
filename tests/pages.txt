@@ -16,6 +16,9 @@ tap ENV
 shot p_aenv.png
 tap ENV
 shot p_e2dest.png
+tap ENV
+expect page 23
+shot p_egtime.png
 tap LFO
 wait 30
 shot p_m1step.png

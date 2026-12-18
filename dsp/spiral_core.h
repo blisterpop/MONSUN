@@ -55,6 +55,9 @@ enum {
     P_FWIDTH,
     /* SPIRALED: PING PONG's DRFT knob */
     P_X3DRFT,
+    /* SPIRALED (voice and EG batch): two audible copies of saw 2, DETUNE apart, BALANCE against the Spiral; NOISE (center
+     * off; right white, left stepped, following the note); both EGs' attack CURVE (64 straight) and JITT */
+    P_SDET, P_SBAL, P_NOISE, P_ECURVE, P_EJITT,
     MN_NP
 };
 #define P_MOD(m) (P_M1 + (m) * MO_N)
@@ -126,7 +129,17 @@ typedef struct { float s0, s1, s2, s3, t0, t1, t2, last, p3; } mn_ladder;
 typedef struct { float s1, s2, gam; } mn_svf;
 /* SPIRALED: the diode ladder, four TPT integrators; m/c = its zero-delay solution for the current cutoff/resonance */
 typedef struct { float s[4], m[16], c[4]; } mn_diode;
-typedef struct { float level; int stage; float a_inc, d_coef, r_coef, sus; int loop_n, loop_c; } mn_adsr;   /* stage 0 aus, 1 A, 2 D/S, 3 R; SPIRALED: LOOP every loop_n samples (0: off) */
+typedef struct {
+    float level;
+    int stage;                           /* 0 aus, 1 A, 2 D/S, 3 R */
+    float a_inc, d_coef, r_coef, sus;
+    int loop_n, loop_c;                  /* SPIRALED: LOOP every loop_n samples (0: off) */
+    /* SPIRALED: CURVE: the attack is level += c_b + level * c_m (c_k 0: MONSUN's straight line). JITT: this pass's own
+     * time (x jt) and height (pk), drawn at each key and each LOOP pass; ta, td, tr: the knobs' times in samples */
+    float c_k, c_b, c_m, jitt, jt, pk, ta, td, tr;
+    int loop_j;                          /* this pass's LOOP length */
+    uint32_t rs;
+} mn_adsr;
 
 typedef struct {
     float ph, out, target, held, fade, fade_t, chaos;
@@ -223,6 +236,9 @@ typedef struct {
     mn_diode dio;                        /* SPIRALED: DIODE */
     int u_ftype;
     float u_drive, u_dmake, u_slope, u_bassf, u_bite, u_morph;
+    float u_det, u_bal, det_o[2];        /* SPIRALED: the saw copies: DETUNE (octaves), BALANCE, how far each is from saw 2 */
+    float u_noise, nz_ph, nz_v, nz_lp;          /* SPIRALED: NOISE; the stepped side's clock and value */
+    uint32_t nz_rs;
     float u_sub, sub_ph, u_asym, asym_dc, u_e1vel, u_e2vel;   /* SPIRALED: SUB, DIODE ASYM, EG VEL */
     int fz_drop;                         /* SPIRALED: TYPE went between a delay and a reverb: FREEZE has let go (the app clears it) */
     int freeze;                          /* SPIRALED: FREEZE (PLAY): FX3 holds what it has */
@@ -289,6 +305,8 @@ float mn_juice(int v);
 float mn_drive(int v);                  /* SPIRALED */
 float mn_bassf(int v);
 float mn_width_oct(int v);               /* SPIRALED: MS WIDTH in octaves (v 1..127; 0 = off) */
+float mn_detune_ct(int v);               /* SPIRALED: DETUNE, cents each way (0 .. 1200) */
+float mn_curve_k(int v);                 /* SPIRALED: CURVE: < 0 swell, 0 straight, > 0 fast */
 float mn_loop_ms(int v);                 /* SPIRALED: EG LOOP, 0 = off */
 int mn_list_index(int id, int v);        /* MK_LIST: welcher Eintrag */
 int mn_list_value(int id, int idx);      /* der Bytewert eines Eintrags */

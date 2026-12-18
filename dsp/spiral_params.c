@@ -117,7 +117,13 @@ const mn_param_info MN_PARAMS[MN_NP] = {
     {"EG2 Velocity", "VEL", 0, MK_UNI, 0, 0},
     {"Diode Asym", "ASYM", 0, MK_UNI, 0, 0},
     {"MS-20 Width", "WIDTH", 0, MK_UNI, 0, 0},
-    {"Time Drift", "DRFT", 0, MK_UNI, 0, 0}
+    {"Time Drift", "DRFT", 0, MK_UNI, 0, 0},
+    /* SPIRALED (voice and EG batch): the defaults leave every sound as it was */
+    {"Saws Detune", "DETUNE", 48, MK_UNI, 0, 0},
+    {"Saws Balance", "BALANCE", 0, MK_UNI, 0, 0},
+    {"Noise", "NOISE", 64, MK_BIP, 0, 0},
+    {"EG Curve", "CURVE", 64, MK_BIP, 0, 0},
+    {"EG Jitter", "JITT", 0, MK_UNI, 0, 0}
 };
 
 /* ------------------------------------------------------------- Umrechnungen --- */
@@ -185,5 +191,13 @@ float mn_bassf(int v) { return 0.12f * mn_exp2(((float)v - 64.0f) * (3.0f / 64.0
 float mn_drift_st(int v) { return (float)(v * v) * (2.0f / (127.0f * 127.0f)); }
 /* SPIRALED: the MOD effect's speed: 0.01 .. 20 Hz */
 float mn_mod_spd(int v) { return 0.01f * mn_exp2((float)v / 127.0f * 11.0f); }
+/* SPIRALED: DETUNE: fine over the first three quarters (0 .. 50 cents each way), then it opens to an octave each way */
+float mn_detune_ct(int v)
+{
+    float x = (float)v;
+    return v <= 96 ? 50.0f * x * x * (1.0f / 9216.0f) : 50.0f + (x - 96.0f) * (1150.0f / 31.0f);
+}
+/* SPIRALED: CURVE: exp(-k t) bends the attack; far left two thirds of it stay under 4 % */
+float mn_curve_k(int v) { return v == 64 ? 0.0f : v < 64 ? ((float)v - 64.0f) * (10.0f / 64.0f) : ((float)v - 64.0f) * (6.0f / 63.0f); }
 /* SPIRALED: TAPE's free TIME: 10 ms .. 16 s */
 float mn_tape_ms(int v) { return 10.0f * mn_exp2((float)v / 127.0f * 10.64f); }

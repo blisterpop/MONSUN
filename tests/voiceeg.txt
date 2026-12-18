@@ -1,0 +1,81 @@
+# SPIRALED voice and EG batch: SPIRAL 2 = DETUNE (p99), BALANCE (p100), SUB (p91), NOISE (p101); SET K2 = VCO LVL (p14);
+# EG TIME (ENV, the last, page 23) = EG1 TIME (p3), EG2 TIME (p4), CURVE (p102), JITT (p103); CC 14..18 the new ones,
+# and 49 SUB, 110 EG1 TIME, 111 EG2 TIME, 112 VCO LVL, 113 the filter as before
+wait 2600
+tap HOME
+wait 30
+tap HOME
+wait 30
+expect page 18
+expect p99 48
+expect p100 0
+expect p101 64
+shot ve_spiral2.png
+turn K1 10
+turn K2 30
+turn K3 -20
+turn K4 -25
+wait 30
+key 7 down 100
+wait 400
+shot ve_spiral2_on.png
+midi B0 0E 7F
+midi B0 0F 7F
+midi B0 10 7F
+wait 60
+expect p99 127
+expect p100 127
+expect p101 127
+shot ve_spiral2_max.png
+key 7 up
+tap EDIT
+wait 30
+expect page 10
+midi B0 31 5A
+midi B0 70 50
+midi B0 71 00
+wait 60
+expect p91 90
+expect p14 80
+expect p81 0
+shot ve_set.png
+tap ENV
+tap ENV
+tap ENV
+tap ENV
+tap ENV
+wait 30
+expect page 23
+shot ve_egtime.png
+midi B0 1C 50
+midi B0 20 5A
+midi B0 6E 30
+midi B0 6F 60
+midi B0 11 00
+midi B0 12 40
+wait 60
+expect p5 80
+expect p9 90
+expect p3 48
+expect p4 96
+expect p102 0
+expect p103 64
+key 7 down 100
+wait 300
+shot ve_egtime_swell.png
+key 7 up
+midi B0 11 7F
+wait 60
+shot ve_egtime_fast.png
+# back from 126 in steps of 3: the middle catches (66, then not 63 but 64)
+midi B0 11 7E
+wait 60
+turn K3 -21
+wait 30
+expect p102 64
+tap ENV
+wait 30
+expect page 2
+midi B0 11 10
+wait 60
+shot ve_eg1_swell.png
