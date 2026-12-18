@@ -5,6 +5,7 @@
 
 static const int COMB_L[6] = {1116, 1188, 1277, 1356, 1422, 1491}, AP_L[4] = {556, 441, 341, 225};
 #define SPREAD 23
+static void geiger_build(void);          /* SPIRALED: DIRT GEIGER (below) */
 
 void mn_fx_memory(mn_engine *e, int16_t *dl, int16_t *dr, float *cho, float *rev)
 {
@@ -34,6 +35,7 @@ void mn_fx_memory(mn_engine *e, int16_t *dl, int16_t *dr, float *cho, float *rev
     f->dl = dl;
     f->dr = dr;
     f->cho = cho;
+    geiger_build();                      /* SPIRALED */
     f->ready = 1;
 }
 
@@ -79,33 +81,175 @@ static inline float fold(float y)
     return mn_clamp(y, -1.0f, 1.0f);
 }
 
-static inline float dist(mn_fx *f, int type, float x, float g, float lvl, float bits_q, int hold)
+/* SPIRALED: a sine for any x (mn_sin wants -pi/2 .. pi/2) */
+static float wsin(float x)
 {
-    float y = x * g;
-    switch (type) {
-    case X1_HARD: y = mn_clamp(y, -1.0f, 1.0f); break;
-    case X1_FOLD: y = fold(y); break;
-    case X1_SCURVE: y = mn_soft(y); break;
-    case X1_TRI: {                       /* ein periodisches Dreieck: faltet immer weiter */
+    x -= 6.2831853f * (float)(int)(x * 0.15915494f + (x >= 0.0f ? 0.5f : -0.5f));
+    if (x > 1.5707963f)
+        x = 3.1415927f - x;
+    else if (x < -1.5707963f)
+        x = -3.1415927f - x;
+    return mn_sin(x);
+}
+
+/* SPIRALED: GEIGER's shapes, 257 points each over -1 .. 1, made once */
+static float GEIGER_T[MN_NGEIGER][257];
+static void geiger_build(void)
+{
+    static const float RND[13] = {0.0f, 0.7f, -0.4f, 0.9f, -0.95f, 0.3f, -0.1f, 0.85f, -0.6f, 0.5f, -0.8f, 0.2f, 0.0f};
+    int s, i;
+    for (i = 0; i <= 256; i++) {
+        float u = (float)i / 128.0f - 1.0f, w, q;
+        GEIGER_T[0][i] = 4.0f * u * u * u - 3.0f * u;                                    /* CHEBY: 3 times */
+        GEIGER_T[1][i] = u * (5.0f + u * u * (-20.0f + 16.0f * u * u));                  /* CHEBY 5 */
+        GEIGER_T[2][i] = (float)(int)(u * 3.0f + (u >= 0.0f ? 0.5f : -0.5f)) / 3.0f;     /* STAIRS */
+        w = u * 2.0f;                                                                   /* SAW: two teeth a side */
+        GEIGER_T[3][i] = 2.0f * (w - (float)(int)(w + (w >= 0.0f ? 0.5f : -0.5f)));
+        GEIGER_T[4][i] = wsin(u * 12.566371f) >= 0.0f ? 0.8f : -0.8f;                    /* PULSE */
+        GEIGER_T[5][i] = 2.0f * mn_abs(wsin(u * 4.712389f)) - 1.0f;                       /* RECT (lopsided) */
+        q = (u + 1.0f) * 6.0f;                                                           /* RANDOM: 12 fixed steps, joined */
+        s = (int)q;
+        if (s > 11)
+            s = 11;
+        GEIGER_T[6][i] = 1.4f * (RND[s] + (RND[s + 1] - RND[s]) * (q - (float)s));
+        w = mn_abs(u) * 3.0f;                                                            /* HOLES */
+        GEIGER_T[7][i] = w - (float)(int)w < 0.45f ? 1.4f * u : 0.0f;
+    }
+    {   /* the jagged ones (STAIRS, SAW, PULSE, HOLES) a little rounded: two passes of a 9-point average, so they buzz
+         * rather than fizz */
+        static const int J[4] = {2, 3, 4, 7};
+        float tmp[257];
+        int j, pass;
+        for (j = 0; j < 4; j++)
+            for (pass = 0; pass < 2; pass++) {
+                for (i = 0; i <= 256; i++) {
+                    float sum = 0.0f;
+                    int k;
+                    for (k = -4; k <= 4; k++) {
+                        int q = i + k < 0 ? 0 : i + k > 256 ? 256 : i + k;
+                        sum += GEIGER_T[J[j]][q];
+                    }
+                    tmp[i] = sum * (1.0f / 9.0f);
+                }
+                for (i = 0; i <= 256; i++)
+                    GEIGER_T[J[j]][i] = tmp[i];
+            }
+    }
+}
+
+static inline float dc_block(mn_fx *f, float x)
+{
+    float y = x - f->dc_x + 0.995f * f->dc_y;
+    f->dc_x = x;
+    f->dc_y = y + 1e-20f;
+    return y;
+}
+
+/* SPIRALED: DIRT's settings for a block */
+typedef struct {
+    int type;
+    float g, gg, gn, lv, bq, rate, crk, lpc, xoc, shape, oct, bias;
+    float tb0, tb1, tb2, ta1, ta2;       /* TRI's peak */
+    float hk;                            /* SHRED, GEIGER: the de-hiss filter */
+    int crf;
+} dirt_ctx;
+
+/* SPIRALED: SHRED and GEIGER fold so hard they hiss: two gentle poles (SHRED from about 5 kHz, GEIGER 3 kHz) */
+static inline float dehiss(mn_fx *f, const dirt_ctx *d, float x)
+{
+    f->hs[0] += (x - f->hs[0]) * d->hk;
+    f->hs[1] += (f->hs[0] - f->hs[1]) * d->hk + 1e-20f;
+    return f->hs[1];
+}
+
+static inline float dist(mn_fx *f, const dirt_ctx *d, float x)
+{
+    float y = x * d->g;
+    switch (d->type) {
+    case X1_HARD: {                      /* SPIRALED: round at low GAIN, square at the top */
+        float s = mn_soft(y);
+        y = s + (mn_clamp(y, -1.0f, 1.0f) - s) * d->gn;
+        break;
+    }
+    case X1_FOLD: y = dc_block(f, fold(y + d->bias)); break;   /* SPIRALED: lopsided as GAIN rises */
+    case X1_SCURVE:                      /* SPIRALED: the lows a little up before the curve, like a warm preamp */
+        f->x1_lp += (y - f->x1_lp) * d->lpc;
+        y = mn_soft(y + 0.6f * f->x1_lp);
+        break;
+    case X1_TRI: {                       /* ein periodisches Dreieck: faltet immer weiter (SPIRALED: rund, wie ein Sinus) */
         float t = y * 0.25f + 0.25f;
         t -= (float)(int)t;
         if (t < 0.0f)
             t += 1.0f;
-        y = 1.0f - 4.0f * mn_abs(t - 0.5f);
-        break;
-    }
-    case X1_SHRED:                       /* gleichgerichtet und gefaltet: rau, kaputt */
-        y = mn_soft(y);
-        y = fold((y > 0.0f ? y : -0.7f * y) * 2.6f - 0.6f);
-        break;
-    default:                             /* BIT CRUSH: GAIN = Samplerate, LVL = Bittiefe */
-        if (++f->cr_n >= hold) {
-            f->cr_n = 0;
-            f->cr_v = (float)(int32_t)(x * bits_q) / bits_q;
+        y = mn_sin(1.5707963f * (1.0f - 4.0f * mn_abs(t - 0.5f)));
+        {   /* SPIRALED: a +6 dB peak after it that rises with GAIN, 300 Hz .. 3 kHz */
+            float o = d->tb0 * y + f->tri_z[0];
+            f->tri_z[0] = d->tb1 * y - d->ta1 * o + f->tri_z[1];
+            f->tri_z[1] = d->tb2 * y - d->ta2 * o + 1e-20f;
+            y = o;
         }
-        return f->cr_v;
+        break;
     }
-    return y * lvl;
+    case X1_SHRED: {                     /* gleichgerichtet und gefaltet: rau, kaputt (SPIRALED: an octave up at the top) */
+        float s = mn_soft(y);
+        y = fold((s > 0.0f ? s : -0.7f * s) * 2.6f - 0.6f);
+        if (d->oct > 0.0f)
+            y += ((2.0f * mn_abs(s) - 1.0f) - y) * d->oct;
+        y = dehiss(f, d, dc_block(f, y));
+        break;
+    }
+    case X1_FUZZ: {                      /* SPIRALED: lopsided, starved: as the note dies it sputters and gates */
+        float ax = mn_abs(x), st, v;
+        f->fz_env = ax > f->fz_env ? ax : f->fz_env * 0.9995f;
+        st = mn_clamp(1.0f - f->fz_env * 5.0f, 0.0f, 1.0f);
+        v = y - 0.15f - 0.55f * st;
+        v = v > 0.0f ? mn_soft(v * 1.5f) : mn_clamp(v * 0.6f, -0.35f, 0.0f);
+        if (mn_abs(v) < 0.25f * st)
+            v = 0.0f;
+        y = dc_block(f, v) * 1.25f;
+        break;
+    }
+    case X1_SPLIT: {                     /* SPIRALED: the lows stay clean, only the top folds; LVL: where it splits */
+        float hi;
+        f->xo[0] += (x - f->xo[0]) * d->xoc;
+        f->xo[1] += (f->xo[0] - f->xo[1]) * d->xoc;
+        hi = x - f->xo[1];
+        return f->xo[1] + fold(hi * d->g) * 0.7f;
+    }
+    case X1_GEIGER: {                    /* SPIRALED: read through a shape (LVL picks it, between two it blends); past the
+                                          * ends it folds back, so more GAIN runs through the shape again (GAIN: x1 .. x16) */
+        float t = x * d->gg * 0.25f + 0.25f, u, fr, a, b;
+        int k, s = (int)d->shape;
+        float m = d->shape - (float)s;
+        t -= (float)(int)t;
+        if (t < 0.0f)
+            t += 1.0f;
+        u = (2.0f - 4.0f * mn_abs(t - 0.5f)) * 128.0f;
+        k = (int)u;
+        if (k > 255)
+            k = 255;
+        fr = u - (float)k;
+        a = GEIGER_T[s][k] + (GEIGER_T[s][k + 1] - GEIGER_T[s][k]) * fr;
+        if (s < MN_NGEIGER - 1 && m > 0.0f) {
+            b = GEIGER_T[s + 1][k] + (GEIGER_T[s + 1][k + 1] - GEIGER_T[s + 1][k]) * fr;
+            a += (b - a) * m;
+        }
+        return dehiss(f, d, dc_block(f, a)) * 1.25f;   /* (made up for the filter) */
+    }
+    default:                             /* BIT CRUSH: GAIN = Samplerate, LVL = Bittiefe (SPIRALED: RATE smooth; LVL
+                                          * middle clean, left raw, right with a filter) */
+        f->cr_ph += d->rate;
+        if (f->cr_ph >= 1.0f) {
+            f->cr_ph -= 1.0f;
+            f->cr_v = (float)(int32_t)(x * d->bq) / d->bq;
+        }
+        if (!d->crf)
+            return f->cr_v;
+        f->cr_f[0] += (f->cr_v - f->cr_f[0]) * d->crk;
+        f->cr_f[1] += (f->cr_f[0] - f->cr_f[1]) * d->crk;
+        return f->cr_f[1];
+    }
+    return y * d->lv;
 }
 
 /* die Delay-Zeit: frei 10 ms .. 1 s, oder (SYNC) eine Teilung des Tempos (1/2 .. 1/64), höchstens 1 s */
@@ -351,10 +495,32 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     int i;
     /* FX1 */
     int x1 = mn_list_index(P_X1TYPE, p[P_X1TYPE]);
-    float gn = nrm(p[P_X1GAIN]), g1 = 1.0f + gn * gn * 40.0f, lv1 = nrm(p[P_X1LVL]);
+    float gn = nrm(p[P_X1GAIN]), lv1 = nrm(p[P_X1LVL]);
     float mix1 = mn_clamp(nrm(p[P_X1MIX]) + md[D_FX1], 0.0f, 1.0f);
-    float bq = mn_exp2(1.0f + lv1 * 14.0f);                 /* CRUSH: 2 .. 16 Bit */
-    int hold = 1 + (int)(gn * 31.0f);                       /* CRUSH: die Samplerate bis 1/32 */
+    dirt_ctx dc;
+    dc.type = x1;
+    dc.g = 1.0f + gn * gn * 40.0f;
+    dc.gg = 1.0f + gn * gn * 15.0f;                         /* GEIGER: up to x16, not x41 (less of a wash) */
+    dc.gn = gn;
+    dc.lv = lv1;
+    dc.bias = 0.6f * gn * gn;                               /* FOLDBACK */
+    dc.oct = gn > 0.5f ? (gn - 0.5f) * (gn - 0.5f) * 2.4f : 0.0f;   /* SHRED: up to 0.6 */
+    dc.lpc = 1.0f - mn_expf(-6.2831853f * 250.0f / sr);     /* S-CURVE */
+    dc.xoc = 1.0f - mn_expf(-6.2831853f * mn_split_hz(p[P_X1LVL]) / sr);   /* SPLIT */
+    dc.shape = lv1 * (float)(MN_NGEIGER - 1);               /* GEIGER */
+    dc.bq = mn_exp2(mn_crush_bits(p[P_X1LVL]) - 1.0f);      /* CRUSH: 2 .. 16 Bit */
+    dc.rate = 1.0f / (1.0f + gn * 31.0f);                   /* CRUSH: die Samplerate bis 1/32, ohne Stufen */
+    dc.crf = p[P_X1LVL] > 64;
+    dc.hk = 1.0f - mn_expf(-6.2831853f * (x1 == X1_GEIGER ? 3000.0f : 5000.0f) / sr);   /* SHRED 5 kHz, GEIGER 3 kHz */
+    {   /* TRI's peak (RBJ peaking EQ, Q 1.4): 300 Hz at GAIN 0, 3 kHz at the top */
+        float w = 6.2831853f * 300.0f * mn_exp2(gn * 3.3219f) / sr, sn = mn_sin(w), cs = mn_sin(1.5707963f - w);
+        float al = sn / 2.8f, A = 1.4125375f, a0 = 1.0f + al / A;
+        dc.tb0 = (1.0f + al * A) / a0;
+        dc.tb1 = dc.ta1 = -2.0f * cs / a0;
+        dc.tb2 = (1.0f - al * A) / a0;
+        dc.ta2 = (1.0f - al / A) / a0;
+    }
+    dc.crk = 1.0f - mn_expf(-6.2831853f * mn_clamp(0.45f * sr * dc.rate * mn_exp2(-2.0f * (mn_crush_bits(64) - mn_crush_bits(p[P_X1LVL])) / 14.0f), 20.0f, 0.45f * sr) / sr);
     /* der Hochpass (nach dem VCA, vor den FX; die Koeffizienten einmal pro Block) */
     float hp_oct = (e->u_hp > 0.0f || md[D_HPF] != 0.0f) ? mn_clamp(e->u_hp + md[D_HPF] * 5.0f, 0.0f, 10.0f) : 0.0f;
     if (e->u_ftype == FT_MS20)           /* SPIRALED: MS-20 has the high pass inside the filter (spiral_voice.c) */
@@ -580,7 +746,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         }
         /* ---- FX1 ---- */
         if (mix1 > 0.001f)
-            x += (dist(f, x1, x, g1, lv1, bq, hold) - x) * mix1;
+            x += (dist(f, &dc, x) - x) * mix1;
         L = R = x;
         /* ---- FX2 ---- */
         if (mix2 > 0.001f) {

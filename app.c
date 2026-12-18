@@ -26,8 +26,8 @@ static mn_engine eng;
 static mn_patch edit;                    /* der Klang in Arbeit (den die Engine spielt) */
 
 /* ------------------------------------------------------------ Speicher --- */
-#define SET_MAGIC 0x39525053u            /* "SPR9" (SPIRAL: not MONSUN's settings; was SPR8 before DETUNE .. JITT) */
-#define BANK_MAGIC 0x4A525053u           /* "SPRJ" (DETUNE .. JITT in; was SPRI) */
+#define SET_MAGIC 0x41525053u            /* "SPRA" (SPIRAL: not MONSUN's settings; was SPR9 before DIRT had nine types) */
+#define BANK_MAGIC 0x4B525053u           /* "SPRK" (DIRT nine types; was SPRJ) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -391,8 +391,15 @@ static const char *knob_label(kdef d)
         }
         if (d.id == P_X1GAIN && mn_list_index(P_X1TYPE, edit.p[P_X1TYPE]) == X1_CRUSH)
             return "RATE";
-        if (d.id == P_X1LVL && mn_list_index(P_X1TYPE, edit.p[P_X1TYPE]) == X1_CRUSH)
-            return "BITS";
+        if (d.id == P_X1LVL) {           /* SPIRALED: LVL picks GEIGER's shape and where SPLIT splits */
+            int t = mn_list_index(P_X1TYPE, edit.p[P_X1TYPE]);
+            if (t == X1_CRUSH)
+                return "BITS";
+            if (t == X1_GEIGER)
+                return "SHAPE";
+            if (t == X1_SPLIT)
+                return "SPLIT";
+        }
         if (d.id == P_X3SYNC)
             return "DLY SYNC";
         if (ui.page == PG_FXP) {             /* FX MORE: welcher Block */
@@ -522,6 +529,33 @@ static void val_text(kdef d, char *t)
             int_text(v > 64 ? (v - 64) * 100 / 63 : (64 - v) * 100 / 64, t + txt_len(t));
             text_cat(t, "%");
             return;
+        case P_X1GAIN:                   /* SPIRALED: the crusher's RATE: how many samples one is held for */
+            if (mn_list_index(P_X1TYPE, edit.p[P_X1TYPE]) != X1_CRUSH)
+                break;
+            text_cat(t, "1/");
+            dec1_text(1.0f + (float)v * (31.0f / 127.0f), t + 2);
+            return;
+        case P_X1LVL: {                  /* SPIRALED: BITS (left raw, right filtered), SHAPE, SPLIT */
+            int ty = mn_list_index(P_X1TYPE, edit.p[P_X1TYPE]);
+            if (ty == X1_CRUSH) {
+                if (v == 64) {
+                    text_cat(t, "CLEAN");
+                    return;
+                }
+                text_cat(t, v < 64 ? "RAW " : "FILT ");
+                int_text((int32_t)(mn_crush_bits(v) + 0.5f), t + txt_len(t));
+                return;
+            }
+            if (ty == X1_GEIGER) {
+                text_cat(t, MN_GEIGER_NAME[(v * (MN_NGEIGER - 1) + 63) / 127]);
+                return;
+            }
+            if (ty == X1_SPLIT) {
+                hz_text(mn_split_hz(v), t);
+                return;
+            }
+            break;
+        }
         case P_SDET: {                   /* SPIRALED: how far each copy is from the note */
             float ct = mn_detune_ct(v);
             if (v == 127)
