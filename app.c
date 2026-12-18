@@ -27,7 +27,7 @@ static mn_patch edit;                    /* der Klang in Arbeit (den die Engine 
 
 /* ------------------------------------------------------------ Speicher --- */
 #define SET_MAGIC 0x42525053u            /* "SPRB" (SPIRAL: not MONSUN's settings; was SPRA before the FX ORDER) */
-#define BANK_MAGIC 0x4C525053u           /* "SPRL" (FX ORDER in; was SPRK) */
+#define BANK_MAGIC 0x4D525053u           /* "SPRM" (DEST work: 30 destinations in a new order; was SPRL) */
 #define NSLOTS 16
 typedef struct {
     uint32_t magic;
@@ -191,6 +191,7 @@ static struct {
     uint8_t saving, save_slot;           /* SAVE: der Platz wird gewählt */
     uint32_t save_until;
     uint32_t rec_t;                      /* REC gehalten seit */
+    uint8_t glo_down, glo_used;          /* SPIRALED: GLO held (a turn meanwhile: that control to its default) */
     uint8_t grab;                        /* SPIRALED: the effect picked up to move: 0 none, 1 DIRT, 2 MOD, 3 TIME */
     int8_t key_note[NKEYS];              /* die Note jeder gedrückten Taste */
     uint32_t load_at, load_shown;
@@ -789,12 +790,47 @@ static int32_t knob_step(int k, int32_t e)
     }
 }
 
+/* SPIRALED: hold GLO and turn a control: it goes back to its default (as a double click in a plug-in). Only what the
+ * sound is made of: the patch's knobs, the modulators' LVLs and steps, the tempo; not where you are (DEST, step) or the
+ * settings */
+static void knob_default(int k)
+{
+    kdef d = kdef_of(k);
+    volatile int *fp;
+    char t[24];
+    switch (d.kind) {
+    case K_PARAM:
+        fp = fz_pitch(d.id);
+        if (fp) {
+            *fp = 0;
+            break;
+        }
+        edit.p[d.id] = (uint8_t)(MN_PARAMS[d.id].kind == MK_LIST ? mn_list_value(d.id, MN_PARAMS[d.id].def) : MN_PARAMS[d.id].def);
+        break;
+    case K_LVL: edit.lvl[d.id][ui.dest[d.id]] = 64; break;
+    case K_MVAL: edit.mstep[d.id][ui.msel[d.id]] = 64; break;
+    case K_TEMPO: edit.bpm = 120; break;
+    default: return;
+    }
+    ui.knob_at[k] = plat_ms();
+    ui.redraw |= R_ALL;
+    edited();
+    t[0] = 0;
+    text_cat(t, knob_label(d));
+    say_big("DEFAULT", t);
+}
+
 static void knob_turn(int k, int32_t e)
 {
     kdef d = kdef_of(k);
     int dir = e > 0 ? 1 : -1, a;
     if (d.kind == K_NONE)
         return;
+    if (ui.glo_down) {                   /* SPIRALED: GLO held: back to the default */
+        ui.glo_used = 1;
+        knob_default(k);
+        return;
+    }
     ui.knob_at[k] = plat_ms();
     ui.redraw |= R_ALL;
     switch (d.kind) {
@@ -1139,7 +1175,10 @@ static void button(uint32_t i)
         }
         page_set(fx_page_at(0));
         break;
-    case B_GLO: page_set(ui.page == PG_GLO1 ? PG_GLO2 : PG_GLO1); break;
+    case B_GLO:                          /* SPIRALED: GLO opens on letting go, unless a knob was turned meanwhile */
+        ui.glo_down = 1;
+        ui.glo_used = 0;
+        break;
     case B_ARP: {                        /* SPIRALED: HOLD (latch), lit while on; not saved */
         uint32_t f;
         ui.hold = !ui.hold;
@@ -1202,6 +1241,11 @@ static void input(void)
         if ((btn >> i & 1u) && !(ui.btn >> i & 1u))
             button(i);
     held_buttons(btn);
+    if (ui.glo_down && !(btn >> B_GLO & 1u)) {   /* SPIRALED: GLO let go: its pages, unless it reset something */
+        ui.glo_down = 0;
+        if (!ui.glo_used)
+            page_set(ui.page == PG_GLO1 ? PG_GLO2 : PG_GLO1);
+    }
     fast_shown();
     for (i = 0; i < 4u; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0)
@@ -1224,6 +1268,11 @@ static void input(void)
             edited();
         }
         say_big(MN_FXORD_NAME[mn_list_index(P_FXORD, edit.p[P_FXORD])], "FX ORDER");
+    } else if (e != 0 && ui.glo_down) {  /* SPIRALED: GLO held: CUTOFF to its default */
+        ui.glo_used = 1;
+        edit.p[P_CUTOFF] = MN_PARAMS[P_CUTOFF].def;
+        edited();
+        say_big("DEFAULT", "CUTOFF");
     } else if (e != 0) {                 /* CUTOFF: der große Regler, auf jeder Seite */
         char t[12];
         edit.p[P_CUTOFF] = (uint8_t)iclamp(edit.p[P_CUTOFF] + accel(EN_SELECT, e, 2, 4), 0, 127);
@@ -1676,29 +1725,44 @@ static void oled_egt(void)
 
 /* die Ziele: Balken nach links und rechts, das gewählte gelb (SPIRALED: past HPF the list turns to the MOD panel:
  * M1..M3 RATE, LVL; and it serves EG1/EG2 as sources too) */
+/* SPIRALED (DEST work): all 30 destinations, two to a row as before, in the order the sound travels (voice, filter, amp
+ * and EGs, DIRT, MOD, TIME, then each LFO's RATE and LVL side by side). K1 (DEST) moves the red name; the rows scroll to
+ * keep it in view (8 rows, 16 destinations show; a thin bar on the right shows where you are); K2 (LVL) sets it */
 static void oled_dest(int m, const char *who, const char *right)
 {
-    col3 teal = c3(C_TEAL), yel = c3(C_YEL);
-    char t[28] = "";
-    int i, modp = ui.dest[m] >= MN_NDEST_MAIN, i0 = modp ? MN_NDEST_MAIN : 0, i1 = modp ? MN_NDEST : MN_NDEST_MAIN;
-    for (i = i0; i < i1; i++) {
-        int j = modp ? i == D_X2S ? 6 : (i - i0) % 3 * 2 + (i - i0) / 3 : i;   /* MOD: RATEs on the left, LVLs on the right */
-        int v = edit.lvl[m][i], sel = i == ui.dest[m];
-        int32_t x = 12 + (j % 2) * 112, y = 20 + (j / 2) * (modp ? 16 : 10), w = (v - 64) * (modp ? 20 : 32) / 63;
-        col3 c = sel ? yel : teal;
-        cv_text(x, y, modp ? &FONT_XS : &FONT_T, MN_DEST_NAME[i], sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);   /* SPIRALED reface: the small type where rows are 10 px */
-        int32_t mid = x + (modp ? 80 : 66), half = modp ? 20 : 32;   /* SPIRALED: LFO1 RATE needs the room */
-        px_blend(mid, y + 5, c3(C_SUB), 1.0f);
-        aa_line((float)(mid - half), (float)y + 5.5f, (float)(mid + half), (float)y + 5.5f, c3(C_LINE), 1.0f);
-        if (w) {
-            int32_t a0 = w > 0 ? mid : mid + w;
-            rrect(a0, y + 3, w > 0 ? w : -w, 5, 2.5f, c, c, 1.0f);
-            bloom((float)(w > 0 ? a0 + w : a0), (float)y + 5.5f, 5.0f, c, sel ? 0.8f : 0.4f);
+    static uint8_t top[MN_NSRC];         /* the first row shown, per page */
+    enum { ROWS = 8, NROW = (MN_NDEST + 1) / 2, Y0 = 19, DY = 10, NAMEW = 50, HW = 26 };
+    int r, c, sel = ui.dest[m], srow = sel / 2;
+    (void)who;
+    if (srow < top[m])
+        top[m] = (uint8_t)srow;
+    if (srow >= top[m] + ROWS)
+        top[m] = (uint8_t)(srow - ROWS + 1);
+    cv_text(12, 7, &FONT_T, "DESTINATION", C_OLED_DIM);
+    if (right)
+        cv_text(230 - text_w(&FONT_T, right), 7, &FONT_T, right, C_OLED_DIM);
+    for (r = 0; r < ROWS && top[m] + r < NROW; r++)
+        for (c = 0; c < 2; c++) {
+            int d = (top[m] + r) * 2 + c, y = Y0 + r * DY, x0 = 12 + c * 112, mid = x0 + NAMEW + HW, x, v, w;
+            if (d >= MN_NDEST)
+                continue;
+            v = edit.lvl[m][d];
+            w = (v - 64) * HW / 63;
+            cv_text(x0, y, &FONT_T, MN_DEST_NAME[d], d == sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);
+            for (x = mid - HW; x <= mid + HW; x++)
+                px_blend(x, y + 4, x == mid ? c3(C_SUB) : c3(C_LINE), 1.0f);
+            if (v != 64) {
+                col3 col = d == sel ? c3(C_YEL) : c3(C_TEAL);
+                if (w == 0)
+                    w = v > 64 ? 1 : -1;
+                rrect(w > 0 ? mid : mid + w, y + 2, w > 0 ? w + 1 : -w + 1, 5, 2.0f, col, col, 1.0f);
+            }
         }
+    {   /* where you are in the whole list */
+        int h = ROWS * DY, th = h * ROWS / NROW, ty = (h - th) * top[m] / (NROW - ROWS);
+        for (r = 0; r < h; r++)
+            px_blend(237, Y0 - 1 + r, r >= ty && r < ty + th ? c3(C_WHITE) : c3(C_LINE), 1.0f);
     }
-    text_cat(t, who);
-    text_cat(t, " DEST");
-    oled_title(t, right);
 }
 
 static void oled_mod(int m, int dest_page)

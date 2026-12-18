@@ -25,13 +25,16 @@ const char *const MN_GEIGER_NAME[MN_NGEIGER] = {"CHEBY", "CHEBY 5", "STAIRS", "S
 const char *const MN_X2_NAME[MN_NX2] = {"CHORUS", "ENSEMBLE", "FLANGER", "TREMOLO", "VIBRATO"};
 const char *const MN_X3_NAME[MN_NX3] = {"DELAY", "TAPE", "PING PONG", "LARGE REV", "SOFT REV"};
 const char *const MN_FT_NAME[MN_NFT] = {"LADD", "MS", "VARI", "DIODE"};   /* SPIRALED (names: Jimmy, 13 Dec 2026) */
-const char *const MN_DEST_NAME[MN_NDEST] = {"CV", "CV1", "WAV", "CUT", "VCA", "DIRT", "FFM", "MOD", "TIME",   /* (the effects' MIX) */
-                                            "RES", "EGL", "HPF", "COL", "DRFT", "LFO1 RATE", "LFO2 RATE",
-                                            "LFO3 RATE", "LFO1 LVL", "LFO2 LVL", "LFO3 LVL", "MOD SPD"};
-const char *const MN_DEST_LONG[MN_NDEST] = {"PITCH", "VCO 1 PITCH", "WAVE", "CUTOFF", "VCA",
-                                            "DIRT MIX", "FILTER FM", "MOD MIX", "TIME MIX", "RESONANCE",
-                                            "EG LEVEL", "HIGH PASS", "COLOR", "TIME DRIFT", "LFO1 RATE", "LFO2 RATE", "LFO3 RATE",
-                                            "LFO1 LEVEL", "LFO2 LEVEL", "LFO3 LEVEL", "MOD SPEED"};
+const char *const MN_DEST_NAME[MN_NDEST] = {"PITCH", "OSC", "WAVE", "COLOR", "DETUNE", "BALANCE", "SUB", "NOISE",
+                                            "CUTOFF", "RESO", "F FM", "EG LEVEL", "HP CUT",
+                                            "VCA", "EG1 TIME", "EG2 TIME",
+                                            "D GAIN", "D MIX", "M FEED", "M SPEED", "M MIX", "T FEED", "T DRIFT", "T MIX",
+                                            "LFO1 RATE", "LFO1 LVL", "LFO2 RATE", "LFO2 LVL", "LFO3 RATE", "LFO3 LVL"};
+const char *const MN_DEST_LONG[MN_NDEST] = {"PITCH", "OSC PITCH", "WAVE", "COLOR", "DETUNE", "BALANCE", "SUB", "NOISE",
+                                            "CUTOFF", "RESONANCE", "FILTER FM", "EG LEVEL", "HIGH PASS",
+                                            "VCA", "EG1 TIME", "EG2 TIME",
+                                            "DIRT GAIN", "DIRT MIX", "MOD FEED", "MOD SPEED", "MOD MIX", "TIME FEED", "TIME DRIFT", "TIME MIX",
+                                            "LFO1 RATE", "LFO1 LEVEL", "LFO2 RATE", "LFO2 LEVEL", "LFO3 RATE", "LFO3 LEVEL"};
 const char *const MN_DIV_NAME[MN_NDIV] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/4T",
                                           "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64", "1/128"};
 const float MN_DIV_BEATS[MN_NDIV] = {64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.6666667f, 0.5f, 0.3333333f, 0.25f,

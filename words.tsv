@@ -41,6 +41,21 @@ EG2	E G 2
 (FILT)	filter
 (AMP)	amp
 SPD	speed
+RESO	resonance
+F FM	filter F M
+EG LEVEL	E G level
+HP CUT	high pass
+EG1 TIME	E G 1 time
+EG2 TIME	E G 2 time
+D GAIN	dirt gain
+D MIX	dirt mix
+M SPEED	mod speed
+M MIX	mod mix
+T DRIFT	time drift
+T MIX	time mix
+LFO1 LVL	L F O 1 level
+LFO2 LVL	L F O 2 level
+LFO3 LVL	L F O 3 level
 M WIDTH	mod width
 M FEED	mod feed
 M LOFI	mod low fi

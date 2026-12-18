@@ -220,9 +220,10 @@ static float time_scale(float bip)       /* TIME-Regler: bis 10x langsamer (link
  * recursion that goes on from any level (no click when LOOP or a new key starts it halfway) */
 static void adsr_times(mn_adsr *a)
 {
-    a->a_inc = 1.0f / (a->ta * a->jt);
-    a->d_coef = mn_expf(-6.9f / (a->td * a->jt));
-    a->r_coef = mn_expf(-6.9f / (a->tr * a->jt));
+    float mt = a->mt > 0.0f ? a->mt : 1.0f;   /* SPIRALED: EG1/EG2 TIME as a destination */
+    a->a_inc = 1.0f / (a->ta * a->jt * mt);
+    a->d_coef = mn_expf(-6.9f / (a->td * a->jt * mt));
+    a->r_coef = mn_expf(-6.9f / (a->tr * a->jt * mt));
     if (a->c_k != 0.0f) {
         float x = -a->c_k * a->a_inc;    /* exp(x) - 1, exact for tiny x too */
         a->c_m = x * (1.0f + x * (0.5f + x * (1.0f / 6.0f + x * (1.0f / 24.0f))));
@@ -568,6 +569,22 @@ static void voice_render(mn_engine *e, float *out, int n)
         int ft = e->u_ftype, hp_on = 0;
         mods_run(e, c);
         color_block(e, md[D_COL]);       /* SPIRALED: COLOR, knob + COL */
+        /* SPIRALED (DEST work): DETUNE, BALANCE, SUB, NOISE, EG1/EG2 TIME as destinations, once per 8 samples */
+        float bal = mn_clamp(e->u_bal + md[D_BAL], 0.0f, 1.0f), noise = mn_clamp(e->u_noise + md[D_NOISE], -1.0f, 1.0f);
+        float sub = mn_clamp(e->u_sub + md[D_SUB], -1.0f, 1.0f), det = e->u_det;
+        if (md[D_DET] != 0.0f)
+            det = mn_detune_ct((int)mn_clamp((float)e->pt->p[P_SDET] + md[D_DET] * 127.0f, 0.0f, 127.0f)) * (1.0f / 1200.0f);
+        {   /* EG TIME: + longer, - shorter, up to 3 octaves (x8) each way; the envelope's rates only redone on a change */
+            float t1 = mn_exp2(mn_clamp(md[D_E1T], -1.0f, 1.0f) * 3.0f), t2 = mn_exp2(mn_clamp(md[D_E2T], -1.0f, 1.0f) * 3.0f);
+            if (mn_abs(t1 - (e->fe.mt > 0.0f ? e->fe.mt : 1.0f)) > 0.002f * t1) {
+                e->fe.mt = t1;
+                adsr_times(&e->fe);
+            }
+            if (mn_abs(t2 - (e->ae.mt > 0.0f ? e->ae.mt : 1.0f)) > 0.002f * t2) {
+                e->ae.mt = t2;
+                adsr_times(&e->ae);
+            }
+        }
         {   /* SPIRALED: the new filters' states, tiny values to 0 (no denormals) */
             float *z[10] = {&e->ms_lp.s1, &e->ms_lp.s2, &e->ms_hp.s1, &e->ms_hp.s2, &e->svf.s1, &e->svf.s2,
                             e->dio.s, e->dio.s + 1, e->dio.s + 2, e->dio.s + 3};
@@ -586,15 +603,15 @@ static void voice_render(mn_engine *e, float *out, int n)
         e->drift1 += 2e-4f * ((float)(int32_t)e->rs * (1.0f / 2147483648.0f)) - 2e-3f * e->drift1;
         f1 = 440.0f * mn_exp2((pitch + md[D_CV1] * 24.0f - 69.0f) * (1.0f / 12.0f) + e->drift1);
         f1 = mn_clamp(f1, 0.0f, 0.45f * e->sr);
-        if (e->u_bal > 0.0f) {           /* SPIRALED: the copies: how much faster / slower than saw 2; an even crossfade */
-            float b = e->u_bal;
-            dup = f1 * (mn_exp2(e->u_det) - 1.0f) / e->sr;
-            ddn = f1 * (mn_exp2(-e->u_det) - 1.0f) / e->sr;
+        if (bal > 0.0f) {           /* SPIRALED: the copies: how much faster / slower than saw 2; an even crossfade */
+            float b = bal;
+            dup = f1 * (mn_exp2(det) - 1.0f) / e->sr;
+            ddn = f1 * (mn_exp2(-det) - 1.0f) / e->sr;
             balg = 1.0f - b * b;
             sawg = (1.0f - (1.0f - b) * (1.0f - b)) * SAWS_GAIN;
         }
-        if (e->u_noise != 0.0f)          /* (fine at the start) */
-            nzg = mn_abs(e->u_noise * e->u_noise * e->u_noise) * (e->u_noise > 0.0f ? NOISE_GAIN : STEPS_GAIN);   /* (steep: the first half only a touch) */
+        if (noise != 0.0f)          /* (fine at the start) */
+            nzg = mn_abs(noise * noise * noise) * (noise > 0.0f ? NOISE_GAIN : STEPS_GAIN);   /* (steep: the first half only a touch) */
         mixg = e->u_vco * 0.62f;          /* (SPIRAL: VCO LEVEL = how hard the clipped Spiral drives the ladder) */
         /* der Filter: Cutoff, Key-Track, Hüllkurve, Velocity, Modulatoren */
         egl = mn_clamp(e->u_egl + md[D_EGL], -1.0f, 1.0f) * 7.0f;
@@ -628,7 +645,7 @@ static void voice_render(mn_engine *e, float *out, int n)
             int sub;
             float tri2 = 1.0f - 4.0f * mn_abs(e->sp_p2 - 0.5f);   /* (SPIRAL: VCF FM from saw 2's phase) */
             float spv = spiral_step(e, f1 / e->sr, mn_clamp(e->u_sblend + md[D_WAVE], 0.0f, 1.0f));
-            if (e->u_bal > 0.0f) {           /* SPIRALED: saw 2 twice more, one sharp, one flat, raw like the others. Saw 2
+            if (bal > 0.0f) {           /* SPIRALED: saw 2 twice more, one sharp, one flat, raw like the others. Saw 2
                                               * itself stays as it is (JUICE and the filter FM hang on it); DETUNE at 0
                                               * lets both slide back into step with it */
                 float s = saw_copy(e->sp_p2, &e->det_o[0], dup) + saw_copy(e->sp_p2, &e->det_o[1], ddn);
@@ -638,7 +655,7 @@ static void voice_render(mn_engine *e, float *out, int n)
                 e->nz_rs ^= e->nz_rs << 13;
                 e->nz_rs ^= e->nz_rs >> 17;
                 e->nz_rs ^= e->nz_rs << 5;
-                if (e->u_noise < 0.0f) {
+                if (noise < 0.0f) {
                     e->nz_ph += 8.0f * f1 / e->sr;
                     if (e->nz_ph >= 1.0f) {
                         e->nz_ph -= (float)(int)e->nz_ph;
@@ -650,14 +667,14 @@ static void voice_render(mn_engine *e, float *out, int n)
                 }
                 spv += e->nz_v * nzg;
             }
-            if (e->u_sub != 0.0f) {          /* SPIRALED: SUB, an octave down, after the Spiral's clip, before the filter;
+            if (sub != 0.0f) {          /* SPIRALED: SUB, an octave down, after the Spiral's clip, before the filter;
                                               * right a sine, left a raw square (gritty, like the saws) */
                 float s;
                 e->sub_ph += f1 * 0.5f / e->sr;
                 if (e->sub_ph >= 1.0f)
                     e->sub_ph -= 1.0f;
-                s = e->u_sub > 0.0f ? sp_cos2pi(e->sub_ph) : e->sub_ph < 0.5f ? 0.7f : -0.7f;
-                spv += mn_abs(e->u_sub) * s;
+                s = sub > 0.0f ? sp_cos2pi(e->sub_ph) : e->sub_ph < 0.5f ? 0.7f : -0.7f;
+                spv += mn_abs(sub) * s;
             }
             if (!(j & 1)) {                  /* der Filter alle zwei Samples neu (22 kHz Steuerrate) */
                 float fc = 20.0f * mn_exp2(cut + egl * fe + ffm * tri2);

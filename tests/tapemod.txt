@@ -59,9 +59,10 @@ tap LFO
 wait 30
 tap LFO
 wait 30
-turn K1 40
+turn K1 -40
+turn K1 19
 wait 30
-expect dest 20
+expect dest 19
 turn K2 20
 wait 1300
 shot tm_dest.png

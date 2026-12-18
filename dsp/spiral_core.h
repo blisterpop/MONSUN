@@ -96,13 +96,15 @@ extern const char *const MN_MODE_NAME[MN_NMODES];
 extern const char *const MN_X1_NAME[MN_NX1], *const MN_X2_NAME[MN_NX2], *const MN_X3_NAME[MN_NX3];
 extern const char *const MN_FT_NAME[MN_NFT];
 
-/* die Ziele der Modulatoren (wie am Typhon; die drei letzten sind dort frei wählbar) */
-enum { D_CV, D_CV1, D_WAVE, D_CUT, D_VCA, D_FX1, D_FFM, D_FX2, D_FX3, D_RES, D_EGL, D_HPF,
-       D_COL,      /* SPIRALED: COLOR (CV2, MONSUN's VCO 2 pitch, removed: the Spiral voice has no second VCO) */
-       D_DRFT,     /* SPIRALED: FX3 DRIFT: the delays' pitch (frozen or not), the reverbs' tail */
-       D_M1R, D_M2R, D_M3R, D_M1L, D_M2L, D_M3L,
-       D_X2S,      /* SPIRALED: MOD SPD: the speed of the MOD effect's own LFO */
-                   /* SPIRALED: the modulators' RATE and LVL, so they modulate each other */
+/* die Ziele der Modulatoren (wie am Typhon). SPIRALED (DEST work, 18 Dec 2026): in the order the sound travels: the voice,
+ * the filter, the amp and the envelopes, the effects (DIRT, MOD, TIME), then the modulators themselves (RATE, LVL: so
+ * they modulate each other). New then: DETUNE, BALANCE, SUB, NOISE, EG1/EG2 TIME, DIRT GAIN, MOD FEED, TIME FEED.
+ * Pitch first (D_CV, D_CV1: on a curve), the modulators last and together (D_M1R .. D_M3L) */
+enum { D_CV, D_CV1, D_WAVE, D_COL, D_DET, D_BAL, D_SUB, D_NOISE,
+       D_CUT, D_RES, D_FFM, D_EGL, D_HPF,
+       D_VCA, D_E1T, D_E2T,
+       D_X1G, D_FX1, D_X2F, D_X2S, D_FX2, D_X3F, D_DRFT, D_FX3,   /* (D_FX1..3: each effect's MIX; D_X2S: MOD's own LFO speed; D_DRFT: TIME's drift) */
+       D_M1R, D_M1L, D_M2R, D_M2L, D_M3R, D_M3L,   /* (each LFO's RATE and LVL side by side on the DEST page) */
        MN_NDEST };
 #define MN_NDEST_MAIN D_M1R
 /* SPIRALED (phase 3c): the sources with a level to each destination: M1..M3, then EG1 (FILT) and EG2 (AMP) */
@@ -146,6 +148,7 @@ typedef struct {
     /* SPIRALED: CURVE: the attack is level += c_b + level * c_m (c_k 0: MONSUN's straight line). JITT: this pass's own
      * time (x jt) and height (pk), drawn at each key and each LOOP pass; ta, td, tr: the knobs' times in samples */
     float c_k, c_b, c_m, jitt, jt, pk, ta, td, tr;
+    float mt;                            /* SPIRALED: EG1/EG2 TIME as a destination: the times x mt (1: as set) */
     int loop_j;                          /* this pass's LOOP length */
     uint32_t rs;
 } mn_adsr;

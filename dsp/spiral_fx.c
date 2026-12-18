@@ -496,7 +496,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     /* FX1 */
     int x1 = mn_list_index(P_X1TYPE, p[P_X1TYPE]), st;
     const uint8_t *ord = MN_FXORD[mn_list_index(P_FXORD, p[P_FXORD])];   /* SPIRALED */
-    float gn = nrm(p[P_X1GAIN]), lv1 = nrm(p[P_X1LVL]);
+    float gn = mn_clamp(nrm(p[P_X1GAIN]) + md[D_X1G], 0.0f, 1.0f), lv1 = nrm(p[P_X1LVL]);   /* (SPIRALED: + D GAIN) */
     float mix1 = mn_clamp(nrm(p[P_X1MIX]) + md[D_FX1], 0.0f, 1.0f);
     dirt_ctx dc;
     dc.type = x1;
@@ -531,9 +531,10 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     int x2 = mn_list_index(P_X2TYPE, p[P_X2TYPE]);
     float mix2 = mn_clamp(nrm(p[P_X2MIX]) + md[D_FX2], 0.0f, 1.0f);
     float spd = mn_clamp(mn_mod_spd(p[P_X2SPD]) * mn_exp2(mn_clamp(md[D_X2S], -1.0f, 1.0f) * 4.0f), 0.001f, 40.0f), dep = nrm(p[P_X2DEPTH]), wid = nrm(p[P_X2WIDTH]);
-    float fb2 = bipn(p[P_X2FEED]) * (x2 == X2_FLANGER ? 0.92f : x2 >= X2_TREM ? 0.0f : 0.6f);
+    float feed2 = mn_clamp(bipn(p[P_X2FEED]) + md[D_X2F], -1.0f, 1.0f);   /* SPIRALED: + M FEED */
+    float fb2 = feed2 * (x2 == X2_FLANGER ? 0.92f : x2 >= X2_TREM ? 0.0f : 0.6f);
     /* SPIRALED: FEED doubles as lo-fi, on its own (slower) curve: left worn (dull, unsteady), right crushed */
-    float lofi = bipn(p[P_X2FEED]), worn = lofi < 0.0f ? lofi * lofi : 0.0f, crush = lofi > 0.0f ? lofi * lofi : 0.0f;
+    float lofi = feed2, worn = lofi < 0.0f ? lofi * lofi : 0.0f, crush = lofi > 0.0f ? lofi * lofi : 0.0f;
     float wcut = 1.0f, wgo = 0.0f, crq = 1.0f, tk = 1.0f, tamt = 0.0f, vbt = 0.0f, uns = 0.0f;
     int chold = 1;
     float base = x2 == X2_FLANGER ? 0.0006f : x2 == X2_ENSEMBLE ? 0.009f : 0.007f;
@@ -541,7 +542,8 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     /* FX3 */
     int x3 = mn_list_index(P_X3TYPE, p[P_X3TYPE]);
     float mix3 = mn_clamp(nrm(p[P_X3MIX]) + md[D_FX3], 0.0f, 1.0f);
-    float fb3 = nrm(p[P_X3FEED]) * 0.95f, damp = bipn(p[P_X3DAMP]);
+    float feed3 = mn_clamp(nrm(p[P_X3FEED]) + md[D_X3F], 0.0f, 1.0f);   /* SPIRALED: + T FEED */
+    float fb3 = feed3 * 0.95f, damp = bipn(p[P_X3DAMP]);
     int sync3 = p[P_X3SYNC] >= 64, rev = x3 >= X3_LARGE, tape = x3 == X3_TAPE, kind = tape ? 3 : 1 + rev;
     int nc = x3 == X3_LARGE ? 6 : 4, na = x3 == X3_LARGE ? 4 : 2;
     float tl = 0.0f, tr = 0.0f, lpc = 1.0f, hpc = 0.0f, rfb = 0.0f, cdamp = 0.2f, size = 1.0f, pre = 0.0f;
@@ -705,7 +707,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
             rdt_l = (w - m) * k;
             rdt_r = (x3 == X3_LARGE ? w + m : w - m) * k;
         }
-        rfb = x3 == X3_LARGE ? 0.72f + 0.27f * nrm(p[P_X3FEED]) : 0.70f + 0.28f * nrm(p[P_X3FEED]);   /* (SPIRALED: SOFT up to ~3 s, was ~0.5 s) */
+        rfb = x3 == X3_LARGE ? 0.72f + 0.27f * feed3 : 0.70f + 0.28f * feed3;   /* (SPIRALED: SOFT up to ~3 s, was ~0.5 s) */
         cdamp = x3 == X3_LARGE ? 0.2f : 0.4f;
         if (damp < -0.02f)
             cdamp += -damp * 0.5f;
@@ -724,7 +726,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
         }
     }
     if (tape) {                          /* SPIRALED: FEED past nine tenths feeds itself; no DC round the loop */
-        fb3 = nrm(p[P_X3FEED]) * 1.12f;
+        fb3 = feed3 * 1.12f;
         if (hpc < 0.005f)
             hpc = 0.005f;
     }
