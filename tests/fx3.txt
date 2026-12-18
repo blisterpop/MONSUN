@@ -2,9 +2,7 @@
 wait 2600
 tap FX
 wait 30
-tap FX
-wait 30
-tap FX
+turn ALGO 2
 wait 30
 expect page 14
 turn K4 60
@@ -53,9 +51,7 @@ shot fx3_drft.png
 # a frozen delay, then TYPE to a reverb: FREEZE lets go by itself, and PLAY works again
 tap FX
 wait 30
-tap FX
-wait 30
-tap FX
+turn ALGO 2
 wait 30
 expect page 14
 turn K1 -2

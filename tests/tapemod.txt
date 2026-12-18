@@ -2,7 +2,7 @@
 wait 2600
 tap FX
 wait 30
-tap FX
+turn ALGO 1
 wait 30
 expect page 13
 # MOD: CHORUS -> VIBRATO (the end of the list), back one: TREMOLO
@@ -15,7 +15,7 @@ expect p28 95
 turn K4 60
 wait 1300
 shot tm_trem.png
-tap FX
+turn ALGO 1
 wait 30
 expect page 14
 # PING PONG back one: TAPE; its third knob is DRFT
@@ -51,7 +51,7 @@ turn K1 -1
 wait 100
 expect p34 0
 expect freeze 0
-tap FX
+turn ALGO 1
 wait 1300
 shot tm_more.png
 # MOD SPD: the last destination

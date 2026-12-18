@@ -191,7 +191,6 @@ static struct {
     uint8_t saving, save_slot;           /* SAVE: der Platz wird gewählt */
     uint32_t save_until;
     uint32_t rec_t;                      /* REC gehalten seit */
-    uint32_t fx_t;                       /* SPIRALED: FX held since (on DIRT, MOD, TIME) */
     uint8_t grab;                        /* SPIRALED: the effect picked up to move: 0 none, 1 DIRT, 2 MOD, 3 TIME */
     int8_t key_note[NKEYS];              /* die Note jeder gedrückten Taste */
     uint32_t load_at, load_shown;
@@ -1079,6 +1078,23 @@ static void fast_shown(void)             /* what fast_buttons saw: the tempo, th
     }
 }
 
+/* SPIRALED: the FX pages in the chain's order (the patch's FX ORDER), then FX MORE: ALGORITHM walks them, the dots
+ * show where you are */
+static int fx_page_at(int pos)
+{
+    const uint8_t *ord = MN_FXORD[mn_list_index(P_FXORD, edit.p[P_FXORD])];
+    return pos >= 3 ? PG_FXP : PG_FX1 + ord[pos < 0 ? 0 : pos];
+}
+static int fx_pos_of(int pg)
+{
+    const uint8_t *ord = MN_FXORD[mn_list_index(P_FXORD, edit.p[P_FXORD])];
+    int i;
+    for (i = 0; i < 3; i++)
+        if (PG_FX1 + ord[i] == pg)
+            return i;
+    return 3;
+}
+
 static void button(uint32_t i)
 {
     if (ui.saving && i != B_SAVE) {      /* SAVE abgebrochen */
@@ -1101,8 +1117,9 @@ static void button(uint32_t i)
         break;
     case B_LFO: page_set(ui.page >= PG_M1 && ui.page < PG_M3D ? ui.page + 1 : PG_M1); break;
     case B_EDIT: page_set(ui.page == PG_SET1 ? PG_SET2 : PG_SET1); break;
-    case B_FX:                           /* SPIRALED: on DIRT, MOD, TIME: a short press (on letting go) the next page, held
-                                          * 0.5 s picks the effect up (SELECT moves it), pressed again puts it down */
+    case B_FX:                           /* SPIRALED: from another page: the FX pages (the first effect in the chain);
+                                          * on DIRT, MOD, TIME: a press picks the effect up (SELECT moves it), pressed
+                                          * again puts it down. ALGORITHM moves between the FX pages. */
         if (ui.grab) {
             ui.grab = 0;
             app_say("FX ORDER", MN_FXORD_NAME[mn_list_index(P_FXORD, edit.p[P_FXORD])]);
@@ -1110,10 +1127,17 @@ static void button(uint32_t i)
             break;
         }
         if (ui.page >= PG_FX1 && ui.page <= PG_FX3) {
-            ui.fx_t = plat_ms() | 1u;
+            static const char *const NM[3] = {"DIRT", "MOD", "TIME"};
+            ui.grab = (uint8_t)(ui.page - PG_FX1 + 1);
+            app_say(NM[ui.grab - 1], "PICKED UP");
+            ui.redraw |= R_ALL;
             break;
         }
-        page_set(ui.page >= PG_FX1 && ui.page < PG_FXP ? ui.page + 1 : PG_FX1);
+        if (ui.page == PG_FXP) {
+            app_say("FX MORE", "NOTHING TO MOVE");
+            break;
+        }
+        page_set(fx_page_at(0));
         break;
     case B_GLO: page_set(ui.page == PG_GLO1 ? PG_GLO2 : PG_GLO1); break;
     case B_ARP: {                        /* SPIRALED: HOLD (latch), lit while on; not saved */
@@ -1157,18 +1181,6 @@ static void button(uint32_t i)
 
 static void held_buttons(uint32_t btn)
 {
-    if (ui.fx_t) {                       /* SPIRALED: FX on DIRT, MOD, TIME: let go soon = next page; held = pick up */
-        static const char *const NM[3] = {"DIRT", "MOD", "TIME"};
-        if (!(btn >> B_FX & 1u)) {
-            ui.fx_t = 0;
-            page_set(ui.page >= PG_FX1 && ui.page < PG_FXP ? ui.page + 1 : PG_FX1);
-        } else if (plat_ms() - ui.fx_t >= 500u) {
-            ui.fx_t = 0;
-            ui.grab = (uint8_t)(ui.page - PG_FX1 + 1);
-            app_say(NM[ui.grab - 1], "PICKED UP");
-            ui.redraw |= R_ALL;
-        }
-    }
     if (ui.rec_t) {
         if (!(btn >> B_REC & 1u))
             ui.rec_t = 0;
@@ -1219,7 +1231,11 @@ static void input(void)
         hz_text(mn_cutoff_hz(edit.p[P_CUTOFF]), t);
         say_big(t, "CUTOFF");
     }
-    if ((e = plat_enc(EN_ALGO)) != 0) {  /* SPIRALED: ALGORITHM picks the filter, on any page */
+    if ((e = plat_enc(EN_ALGO)) != 0 && ui.page >= PG_FX1 && ui.page <= PG_FXP) {   /* SPIRALED: on the FX pages
+                                          * ALGORITHM moves along the chain, then FX MORE */
+        if (!ui.grab)
+            page_set(fx_page_at(iclamp(fx_pos_of(ui.page) + e, 0, 3)));
+    } else if (e != 0) {                 /* SPIRALED: elsewhere ALGORITHM picks the filter */
         int i = mn_list_index(P_FTYPE, edit.p[P_FTYPE]), j = iclamp(i + (e > 0 ? 1 : -1), 0, MN_NFT - 1);
         if (j != i) {
             edit.p[P_FTYPE] = (uint8_t)mn_list_value(P_FTYPE, j);
@@ -1944,6 +1960,8 @@ static void draw_mid(uint32_t now)
         cv_text(x + 8, 3, &FONT_XS, edit.name, C_SUB);
     }
     group_of(ui.page, &gi, &gn);
+    if (ui.page >= PG_FX1 && ui.page <= PG_FXP)   /* SPIRALED: the FX dots follow the chain's order */
+        gi = fx_pos_of(ui.page);
     for (i = 0; i < gn && gn > 1; i++) {     /* wo in der Gruppe: Leuchtpunkte */
         float x = 232.0f - (float)(gn - 1 - i) * 9.0f;
         if (i == gi) {
