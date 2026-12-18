@@ -37,14 +37,14 @@ wait 1300
 shot fx3_isdelay.png
 turn K1 2
 wait 100
-# M1 DEST: DRFT, the last of the first panel
+# LFO1 DEST: T DRIFT (row 22)
 tap LFO
 wait 30
 tap LFO
 wait 30
-turn K1 13
+turn K1 22
 wait 30
-expect dest 13
+expect dest 22
 turn K2 30
 wait 1300
 shot fx3_drft.png

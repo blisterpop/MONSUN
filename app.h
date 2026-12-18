@@ -21,7 +21,7 @@ enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BANK_A, OBJ_BANK_B, OBJ_NOBJ };
  * Load backup, fm1-base tools/fm1_backup.py). Never the panel's calibration. */
 #define APP_BACKUP_OBJS {OBJ_SETTINGS, OBJ_BANK_A, OBJ_BANK_B}
 #define APP_BACKUP_MAGIC 0x4B425053u            /* "SPBK" */
-#define APP_BACKUP_VERSION 1u
+#define APP_BACKUP_VERSION 2u               /* 2: the DEST work (30 destinations); 1: 21 */
 #define APP_BACKUP_WHAT "replaces all 16 sounds and the settings"
 int app_backup_playing(void);
 void app_backup_flush(void);

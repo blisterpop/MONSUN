@@ -7,12 +7,12 @@ expect page 2
 tap ENV
 wait 30
 expect page 20
-turn K1 3
+turn K1 8
 wait 30
-expect dest4 3
+expect dest4 8
 turn K2 10
 wait 30
-expect lvl43 74
+expect lvl48 74
 key 7 down 100
 wait 300
 shot eg1dest.png
@@ -23,12 +23,12 @@ expect page 3
 tap ENV
 wait 30
 expect page 21
-turn K1 14
+turn K1 24
 wait 30
-expect dest5 14
+expect dest5 24
 turn K2 -10
 wait 30
-expect lvl514 54
+expect lvl524 54
 shot eg2dest_mod.png
 tap ENV
 wait 30

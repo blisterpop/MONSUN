@@ -21,24 +21,24 @@ shot m1dest_jitt.png
 turn K4 60
 wait 30
 expect p87 104
-turn K1 20
+turn K1 40
 turn K1 -1
 wait 30
-expect dest 19
+expect dest 28
 turn K2 10
 wait 30
-expect lvl119 74
-turn K1 -5
+expect lvl128 74
+turn K1 -4
 wait 30
-expect dest 14
+expect dest 24
 turn K2 -10
 wait 30
-expect lvl114 54
+expect lvl124 54
 wait 400
 shot m1dest_mod.png
 turn K1 -1
 wait 30
-expect dest 13
+expect dest 23
 shot m1dest_main.png
 key 7 up
 wait 200
