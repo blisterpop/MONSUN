@@ -78,7 +78,11 @@ extern const mn_param_info MN_PARAMS[MN_NP];
 enum { MODE_LFO, MODE_ENV, MODE_RND, MODE_STEP, MN_NMODES };
 enum { SYNC_FREE, SYNC_KEY, SYNC_BPM, SYNC_BPMKEY };
 enum { LW_TRI, LW_SQR, LW_PULSE, LW_TRAP, LW_CHAOS, LW_WNDR, MN_NLW };   /* SPIRALED: + WNDR */
-enum { X1_HARD, X1_FOLD, X1_SCURVE, X1_TRI, X1_SHRED, X1_CRUSH, MN_NX1 };
+enum { X1_HARD, X1_FOLD, X1_SCURVE, X1_TRI, X1_SHRED, X1_FUZZ, X1_SPLIT, X1_GEIGER, X1_CRUSH, MN_NX1 };   /* SPIRALED: + FUZZ, SPLIT, GEIGER */
+#define MN_NGEIGER 8
+extern const char *const MN_GEIGER_NAME[MN_NGEIGER];
+float mn_split_hz(int v);
+float mn_crush_bits(int v);
 enum { X2_CHORUS, X2_ENSEMBLE, X2_FLANGER, X2_TREM, X2_VIB, MN_NX2 };   /* SPIRALED: + TREMOLO, VIBRATO */
 enum { X3_DELAY, X3_TAPE, X3_PING,   /* SPIRALED: + TAPE */
        X3_LARGE, X3_SOFT, MN_NX3 };
@@ -170,6 +174,9 @@ typedef struct {
     float hp_l, hp_b;                    /* der Hochpass (SVF) */
     float cr_v;
     int cr_n;
+    /* SPIRALED: DIRT: CRUSH's smooth RATE and its filter; S-CURVE's low end; SPLIT's crossover; FUZZ's follower; a DC
+     * blocker for the lopsided types */
+    float cr_ph, cr_f[2], x1_lp, xo[2], fz_env, dc_x, dc_y;
     /* FX2 */
     float *cho;
     int cho_pos;

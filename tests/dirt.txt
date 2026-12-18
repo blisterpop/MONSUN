@@ -1,0 +1,57 @@
+# SPIRALED DIRT: nine types (p24: 0 16 32 48 64 79 95 111 127); LVL is SHAPE on GEIGER, SPLIT on SPLIT, BITS on BIT CRUSH
+wait 2600
+tap FX
+wait 30
+expect page 12
+turn K4 60
+turn K2 20
+key 7 down 100
+wait 200
+# preset 01 starts on S-CURVE: back to the first
+turn K1 -2
+wait 120
+expect p24 0
+shot dirt_hard.png
+turn K1 1
+wait 120
+expect p24 16
+shot dirt_fold.png
+turn K1 1
+wait 120
+expect p24 32
+shot dirt_scurve.png
+turn K1 1
+wait 120
+expect p24 48
+shot dirt_tri.png
+turn K1 1
+wait 120
+expect p24 64
+shot dirt_shred.png
+turn K1 1
+wait 120
+expect p24 79
+shot dirt_fuzz.png
+turn K1 1
+wait 120
+expect p24 95
+shot dirt_split.png
+turn K1 1
+wait 120
+expect p24 111
+shot dirt_geiger.png
+turn K1 1
+wait 120
+expect p24 127
+shot dirt_crush.png
+turn K3 -60
+wait 60
+shot dirt_crush_raw.png
+turn K1 -1
+wait 60
+expect p24 111
+shot dirt_geiger_shape.png
+turn K1 -1
+wait 60
+shot dirt_split_hz.png
+key 7 up

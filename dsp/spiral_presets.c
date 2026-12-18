@@ -30,14 +30,14 @@ typedef struct {
 /* 1 MONSUN: zwei verstimmte Sägen, satter Filter, ein Ping-Pong im Achtel */
 static const pv_t PV_MONSUN[] = {
     {P_CUTOFF, 56}, {P_RESON, 62}, {P_EGLVL, 104}, {P_FD, 62}, {P_FS, 30}, {P_FR, 50},
-    {P_AD, 70}, {P_AS, 100}, {P_AR, 45}, {P_X1TYPE, 51}, {P_X1GAIN, 50}, {P_X1MIX, 45}, {P_X3TYPE, 64},
+    {P_AD, 70}, {P_AS, 100}, {P_AR, 45}, {P_X1TYPE, 32}, {P_X1GAIN, 50}, {P_X1MIX, 45}, {P_X3TYPE, 64},
     {P_X3P1, 60}, {P_X3FEED, 55}, {P_X3MIX, 28}, {P_X3DAMP, 30}, {M(0, MO_LRATE), 40}};
 static const lv_t LV_MONSUN[] = {{0, D_CUT, 74}};
 
 /* 2 DARK SUB: Säge und Sub-Oktave, kein Hall, gleitet nur gebunden */
 static const pv_t PV_SUB[] = {
     {P_CUTOFF, 46}, {P_RESON, 25}, {P_EGLVL, 84}, {P_FD, 58}, {P_FS, 25},
-    {P_AD, 60}, {P_AS, 115}, {P_AR, 35}, {P_GLIDE, 45}, {P_GMODE, 127}, {P_X1TYPE, 51}, {P_X1GAIN, 30},
+    {P_AD, 60}, {P_AS, 115}, {P_AR, 35}, {P_GLIDE, 45}, {P_GMODE, 127}, {P_X1TYPE, 32}, {P_X1GAIN, 30},
     {P_X1MIX, 35}};
 
 /* 3 ACID RAIN: eine Säge, Resonanz am Anschlag, harter Clip, gebundene Steps gleiten */
@@ -73,7 +73,7 @@ static const lv_t LV_PAD[] = {{0, D_CUT, 80}, {0, D_WAVE, 70}};
 /* 7 THUNDER: harte FM, Foldback, Zufall im Filter */
 static const pv_t PV_THUNDER[] = {
     {P_CUTOFF, 92}, {P_RESON, 40}, {P_EGLVL, 70}, {P_FD, 80}, {P_FS, 20},
-    {P_AD, 90}, {P_AS, 60}, {P_AR, 90}, {P_X1TYPE, 25}, {P_X1GAIN, 80}, {P_X1MIX, 80}, {P_X3TYPE, 95},
+    {P_AD, 90}, {P_AS, 60}, {P_AR, 90}, {P_X1TYPE, 16}, {P_X1GAIN, 80}, {P_X1MIX, 80}, {P_X3TYPE, 95},
     {P_X3P2, 127}, {P_X3FEED, 95}, {P_X3MIX, 45}, {M(1, MO_MODE), 85}, {M(1, MO_RRATE), 70}, {M(1, MO_RLAG), 40}};
 static const lv_t LV_THUNDER[] = {{1, D_CUT, 100}, {1, D_FX1, 84}};
 
@@ -86,7 +86,7 @@ static const pv_t PV_PLUCK[] = {
 /* 9 SQUELCH: Säge + Rechteck, viel Resonanz, M1 als Hüllkurve auf den Filter */
 static const pv_t PV_SQUELCH[] = {
     {P_CUTOFF, 40}, {P_RESON, 116}, {P_EGLVL, 64}, {P_AD, 62}, {P_AS, 100}, {P_AR, 40},
-    {P_X1TYPE, 102}, {P_X1GAIN, 30}, {P_X1MIX, 30},
+    {P_X1TYPE, 64}, {P_X1GAIN, 30}, {P_X1MIX, 30},
     {M(0, MO_MODE), 42}, {M(0, MO_EA), 20}, {M(0, MO_EDR), 58}, {M(0, MO_ES), 10}};
 static const lv_t LV_SQUELCH[] = {{0, D_CUT, 120}, {0, D_RES, 54}};
 
@@ -123,7 +123,7 @@ static const lv_t LV_BRASS[] = {{0, D_CV, 70}};
 /* 14 STEP STORM: der Step-Modulator klettert durch den Filter */
 static const pv_t PV_STEP[] = {
     {P_CUTOFF, 40}, {P_RESON, 90}, {P_EGLVL, 74}, {P_AD, 70}, {P_AS, 90}, {P_AR, 40},
-    {P_X1TYPE, 51}, {P_X1MIX, 40}, {P_X3TYPE, 64}, {P_X3P1, 75}, {P_X3MIX, 30},
+    {P_X1TYPE, 32}, {P_X1MIX, 40}, {P_X3TYPE, 64}, {P_X3P1, 75}, {P_X3MIX, 30},
     {M(0, MO_MODE), 127}, {M(0, MO_SCOUNT), 59},
     {M(0, MO_SYNC), 85}, {M(0, MO_RRATE), 87}};   /* SPIRAL: STEP at 1/16 (was the sequencer's division) */
 static const lv_t LV_STEP[] = {{0, D_CUT, 108}};
@@ -132,7 +132,7 @@ static const uint8_t MS_STEP[16] = {0, 30, 70, 20, 100, 50, 10, 127, 0, 40, 90, 
 /* 15 CRUSHED: der Bitcrusher ganz, ein harter Rhythmus */
 static const pv_t PV_CRUSH[] = {
     {P_CUTOFF, 80}, {P_RESON, 40}, {P_EGLVL, 90}, {P_FD, 56}, {P_FS, 10}, {P_AD, 62},
-    {P_AS, 60}, {P_X1TYPE, 127}, {P_X1GAIN, 50}, {P_X1LVL, 40}, {P_X1MIX, 100}, {P_X3TYPE, 64},
+    {P_AS, 60}, {P_X1TYPE, 127}, {P_X1GAIN, 50}, {P_X1LVL, 20}, {P_X1MIX, 100}, {P_X3TYPE, 64},
     {P_X3P1, 50}, {P_X3MIX, 25}, {M(0, MO_MODE), 85}, {M(0, MO_SYNC), 85}, {M(0, MO_RRATE), 78}};   /* SPIRAL: still 1/8T in the longer list */
 static const lv_t LV_CRUSH[] = {{0, D_FX1, 40}, {0, D_CUT, 84}};
 

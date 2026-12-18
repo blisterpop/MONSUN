@@ -110,7 +110,18 @@ nothing: there is nothing to start.
 
 A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside the filter), then
 
-- **DIRT** HARD CLIP, FOLDBACK, S-CURVE, TRI CLIP, SHRED, BIT CRUSH: GAIN, LVL, MIX (for the crusher: RATE, BITS)
+- **DIRT** GAIN, LVL, MIX; nine types:
+  - HARD CLIP: round at low GAIN, square at the top
+  - FOLDBACK: sharp folds, lopsided as GAIN rises
+  - S-CURVE: soft, with the lows lifted a little first, like a warm preamp
+  - TRI CLIP: round folds, like a sine
+  - SHRED: rectified and folded; an octave up comes in at high GAIN
+  - FUZZ: lopsided and starved: as a note dies away it sputters and gates
+  - SPLIT: the lows stay clean, only the top folds; LVL is SPLIT, where it splits (100 Hz .. 2 kHz)
+  - GEIGER: read through a shape that GAIN folds back and forth through; LVL is SHAPE (CHEBY, CHEBY 5, STAIRS, SAW,
+    PULSE, RECT, RANDOM, HOLES; between two it blends)
+  - BIT CRUSH: GAIN is RATE (held 1 .. 32 samples, smoothly); LVL is BITS: middle CLEAN, left RAW, right FILT (a filter
+    after it, darker the further right), down to 2 bits at either end
 - **MOD** CHORUS, ENSEMBLE, FLANGER, TREMOLO, VIBRATO: DEPTH, SPD (0.01 to 20 Hz), MIX; WIDTH and FEED on FX MORE. Some knobs do two things:
   - DEPTH: on TREMOLO deeper up to the middle, from there choppier; on VIBRATO deeper, and from the middle on unsteady too.
   - WIDTH: the stereo spread; on TREMOLO it sets left against right (full: auto-pan; 0: both together).

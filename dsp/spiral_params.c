@@ -9,7 +9,9 @@ static const char *const SYNC_NAME[4] = {"FREE", "KEY", "BPM", "BPM KEY"};
 static const char *const LWAVE_NAME[MN_NLW] = {"TRI", "SQUARE", "PULSE 25", "TRAPEZ", "CHAOS SAW", "WNDR"};
 
 const char *const MN_MODE_NAME[MN_NMODES] = {"LFO", "ENV", "RANDOM", "STEP"};
-const char *const MN_X1_NAME[MN_NX1] = {"HARD CLIP", "FOLDBACK", "S-CURVE", "TRI CLIP", "SHRED", "BIT CRUSH"};
+const char *const MN_X1_NAME[MN_NX1] = {"HARD CLIP", "FOLDBACK", "S-CURVE", "TRI CLIP", "SHRED", "FUZZ", "SPLIT",
+                                           "GEIGER", "BIT CRUSH"};
+const char *const MN_GEIGER_NAME[MN_NGEIGER] = {"CHEBY", "CHEBY 5", "STAIRS", "SAW", "PULSE", "RECT", "RANDOM", "HOLES"};
 const char *const MN_X2_NAME[MN_NX2] = {"CHORUS", "ENSEMBLE", "FLANGER", "TREMOLO", "VIBRATO"};
 const char *const MN_X3_NAME[MN_NX3] = {"DELAY", "TAPE", "PING PONG", "LARGE REV", "SOFT REV"};
 const char *const MN_FT_NAME[MN_NFT] = {"LADD", "MS", "VARI", "DIODE"};   /* SPIRALED (names: Jimmy, 13 Dec 2026) */
@@ -191,6 +193,9 @@ float mn_bassf(int v) { return 0.12f * mn_exp2(((float)v - 64.0f) * (3.0f / 64.0
 float mn_drift_st(int v) { return (float)(v * v) * (2.0f / (127.0f * 127.0f)); }
 /* SPIRALED: the MOD effect's speed: 0.01 .. 20 Hz */
 float mn_mod_spd(int v) { return 0.01f * mn_exp2((float)v / 127.0f * 11.0f); }
+/* SPIRALED: DIRT: SPLIT's crossover (LVL: 100 Hz .. 2 kHz); BIT CRUSH's bits (LVL: middle 16, either end 2) */
+float mn_split_hz(int v) { return 100.0f * mn_exp2((float)v * (4.32f / 127.0f)); }
+float mn_crush_bits(int v) { return 16.0f - 14.0f * mn_abs(mn_clamp(((float)v - 64.0f) / 63.0f, -1.0f, 1.0f)); }
 /* SPIRALED: DETUNE: fine over the first three quarters (0 .. 50 cents each way), then it opens to an octave each way */
 float mn_detune_ct(int v)
 {
