@@ -150,8 +150,17 @@ typedef struct {
     int type;
     float g, gg, gn, lv, bq, rate, crk, lpc, xoc, shape, oct, bias;
     float tb0, tb1, tb2, ta1, ta2;       /* TRI's peak */
+    float hk;                            /* SHRED, GEIGER: the de-hiss filter */
     int crf;
 } dirt_ctx;
+
+/* SPIRALED: SHRED and GEIGER fold so hard they hiss: two gentle poles (SHRED from about 5 kHz, GEIGER 3 kHz) */
+static inline float dehiss(mn_fx *f, const dirt_ctx *d, float x)
+{
+    f->hs[0] += (x - f->hs[0]) * d->hk;
+    f->hs[1] += (f->hs[0] - f->hs[1]) * d->hk + 1e-20f;
+    return f->hs[1];
+}
 
 static inline float dist(mn_fx *f, const dirt_ctx *d, float x)
 {
@@ -186,7 +195,7 @@ static inline float dist(mn_fx *f, const dirt_ctx *d, float x)
         y = fold((s > 0.0f ? s : -0.7f * s) * 2.6f - 0.6f);
         if (d->oct > 0.0f)
             y += ((2.0f * mn_abs(s) - 1.0f) - y) * d->oct;
-        y = dc_block(f, y);
+        y = dehiss(f, d, dc_block(f, y));
         break;
     }
     case X1_FUZZ: {                      /* SPIRALED: lopsided, starved: as the note dies it sputters and gates */
@@ -225,7 +234,7 @@ static inline float dist(mn_fx *f, const dirt_ctx *d, float x)
             b = GEIGER_T[s + 1][k] + (GEIGER_T[s + 1][k + 1] - GEIGER_T[s + 1][k]) * fr;
             a += (b - a) * m;
         }
-        return dc_block(f, a) * 0.8f;
+        return dehiss(f, d, dc_block(f, a)) * 1.25f;   /* (made up for the filter) */
     }
     default:                             /* BIT CRUSH: GAIN = Samplerate, LVL = Bittiefe (SPIRALED: RATE smooth; LVL
                                           * middle clean, left raw, right with a filter) */
@@ -502,6 +511,7 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     dc.bq = mn_exp2(mn_crush_bits(p[P_X1LVL]) - 1.0f);      /* CRUSH: 2 .. 16 Bit */
     dc.rate = 1.0f / (1.0f + gn * 31.0f);                   /* CRUSH: die Samplerate bis 1/32, ohne Stufen */
     dc.crf = p[P_X1LVL] > 64;
+    dc.hk = 1.0f - mn_expf(-6.2831853f * (x1 == X1_GEIGER ? 3000.0f : 5000.0f) / sr);   /* SHRED 5 kHz, GEIGER 3 kHz */
     {   /* TRI's peak (RBJ peaking EQ, Q 1.4): 300 Hz at GAIN 0, 3 kHz at the top */
         float w = 6.2831853f * 300.0f * mn_exp2(gn * 3.3219f) / sr, sn = mn_sin(w), cs = mn_sin(1.5707963f - w);
         float al = sn / 2.8f, A = 1.4125375f, a0 = 1.0f + al / A;
