@@ -177,6 +177,7 @@ typedef struct {
     /* SPIRALED: DIRT: CRUSH's smooth RATE and its filter; S-CURVE's low end; SPLIT's crossover; FUZZ's follower; a DC
      * blocker for the lopsided types */
     float cr_ph, cr_f[2], x1_lp, xo[2], fz_env, dc_x, dc_y;
+    float tri_z[2];                      /* SPIRALED: TRI's moving peak (biquad state) */
     /* FX2 */
     float *cho;
     int cho_pos;

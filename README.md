@@ -114,7 +114,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
   - HARD CLIP: round at low GAIN, square at the top
   - FOLDBACK: sharp folds, lopsided as GAIN rises
   - S-CURVE: soft, with the lows lifted a little first, like a warm preamp
-  - TRI CLIP: round folds, like a sine
+  - TRI CLIP: round folds, like a sine, with a +6 dB peak after them that rises with GAIN (300 Hz .. 3 kHz)
   - SHRED: rectified and folded; an octave up comes in at high GAIN
   - FUZZ: lopsided and starved: as a note dies away it sputters and gates
   - SPLIT: the lows stay clean, only the top folds; LVL is SPLIT, where it splits (100 Hz .. 2 kHz)

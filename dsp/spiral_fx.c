@@ -129,6 +129,7 @@ static inline float dc_block(mn_fx *f, float x)
 typedef struct {
     int type;
     float g, gn, lv, bq, rate, crk, lpc, xoc, shape, oct, bias;
+    float tb0, tb1, tb2, ta1, ta2;       /* TRI's peak */
     int crf;
 } dirt_ctx;
 
@@ -152,6 +153,12 @@ static inline float dist(mn_fx *f, const dirt_ctx *d, float x)
         if (t < 0.0f)
             t += 1.0f;
         y = mn_sin(1.5707963f * (1.0f - 4.0f * mn_abs(t - 0.5f)));
+        {   /* SPIRALED: a +6 dB peak after it that rises with GAIN, 300 Hz .. 3 kHz */
+            float o = d->tb0 * y + f->tri_z[0];
+            f->tri_z[0] = d->tb1 * y - d->ta1 * o + f->tri_z[1];
+            f->tri_z[1] = d->tb2 * y - d->ta2 * o + 1e-20f;
+            y = o;
+        }
         break;
     }
     case X1_SHRED: {                     /* gleichgerichtet und gefaltet: rau, kaputt (SPIRALED: an octave up at the top) */
@@ -474,6 +481,14 @@ static void fx_render(mn_engine *e, const float *in, float *l, float *r, int n)
     dc.bq = mn_exp2(mn_crush_bits(p[P_X1LVL]) - 1.0f);      /* CRUSH: 2 .. 16 Bit */
     dc.rate = 1.0f / (1.0f + gn * 31.0f);                   /* CRUSH: die Samplerate bis 1/32, ohne Stufen */
     dc.crf = p[P_X1LVL] > 64;
+    {   /* TRI's peak (RBJ peaking EQ, Q 1.4): 300 Hz at GAIN 0, 3 kHz at the top */
+        float w = 6.2831853f * 300.0f * mn_exp2(gn * 3.3219f) / sr, sn = mn_sin(w), cs = mn_sin(1.5707963f - w);
+        float al = sn / 2.8f, A = 1.4125375f, a0 = 1.0f + al / A;
+        dc.tb0 = (1.0f + al * A) / a0;
+        dc.tb1 = dc.ta1 = -2.0f * cs / a0;
+        dc.tb2 = (1.0f - al * A) / a0;
+        dc.ta2 = (1.0f - al / A) / a0;
+    }
     dc.crk = 1.0f - mn_expf(-6.2831853f * mn_clamp(0.45f * sr * dc.rate * mn_exp2(-2.0f * (mn_crush_bits(64) - mn_crush_bits(p[P_X1LVL])) / 14.0f), 20.0f, 0.45f * sr) / sr);
     /* der Hochpass (nach dem VCA, vor den FX; die Koeffizienten einmal pro Block) */
     float hp_oct = (e->u_hp > 0.0f || md[D_HPF] != 0.0f) ? mn_clamp(e->u_hp + md[D_HPF] * 5.0f, 0.0f, 10.0f) : 0.0f;
