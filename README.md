@@ -113,7 +113,7 @@ A 2-pole **high-pass** (HP CUT on the filter page; with the MS it moves inside t
 - **The order** of DIRT, MOD and TIME is yours, and saved with the sound: on the DIRT, MOD or TIME page press **FX** to pick
   that effect up (its block lifts on the screen), turn **SELECT** to move it along the chain, press **FX** again to put it
   down (any other button puts it down too). On the FX pages **ALGORITHM** moves along the chain as it is on the screen, then
-  to FX MORE; the dots follow the chain's order. FX from any other page opens the first effect in the chain. The DEST pages follow
+  to FX MORE; the dots follow the chain's order. FX or ALGORITHM from any other page opens the first effect in the chain. The DEST pages follow
   each effect wherever it goes. With DIRT after MOD or TIME it runs on both sides (a little more CPU).
 - **DIRT** GAIN, LVL, MIX; nine types:
   - HARD CLIP: round at low GAIN, square at the top
@@ -183,7 +183,7 @@ moves on the TIME page while DRFT is modulated: it is seen on the DEST pages.
 | SAVE | Save: PRESET picks the slot, SAVE again saves (any other button cancels) |
 | REC | Held 1 s: the factory preset |
 | OCT- / OCT+ | The keys' octave |
-| ALGORITHM | On the FX pages: moves along the chain (DIRT, MOD, TIME in their order, then FX MORE); nothing elsewhere |
+| ALGORITHM | The way into FX: from any page it opens the first effect in the chain; on the FX pages it moves along the chain (DIRT, MOD, TIME in their order, then FX MORE) |
 | SEQ | **TAP TEMPO**: tap 3+ times; the screen counts the taps (TAP 1, TAP 2), then shows the TEMPO |
 | ARP | **HOLD** (latch): lit while on. Let go of the keys and the note keeps sounding; the next key you play starts afresh. Turning HOLD off lets the note go. Works for MIDI notes too. Not saved with the patch. |
 | PLAY | **FREEZE** (lit): TIME's delay or reverb keeps what it has and takes nothing new, play over it. Short press: only while it is down. Held 0.5 s: latched, let go and it stays; the next press ends it |

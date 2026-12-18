@@ -73,3 +73,14 @@ expect page 15
 tap FX
 wait 30
 expect grab 0
+# ALGORITHM from any other page: the first effect in the chain (TIME in T>M>D)
+tap HOME
+wait 30
+turn ALGO 1
+wait 30
+expect page 14
+tap LFO
+wait 30
+turn ALGO -1
+wait 30
+expect page 14

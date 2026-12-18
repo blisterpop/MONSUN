@@ -1231,11 +1231,14 @@ static void input(void)
         hz_text(mn_cutoff_hz(edit.p[P_CUTOFF]), t);
         say_big(t, "CUTOFF");
     }
-    if ((e = plat_enc(EN_ALGO)) != 0 && ui.page >= PG_FX1 && ui.page <= PG_FXP) {   /* SPIRALED: on the FX pages
-                                          * ALGORITHM moves along the chain, then FX MORE */
-        if (!ui.grab)
+    if ((e = plat_enc(EN_ALGO)) != 0) {  /* SPIRALED: ALGORITHM is the way into FX: from any other page the first effect
+                                          * in the chain; on the FX pages it moves along the chain, then FX MORE (the
+                                          * filter is K1 on FILTER) */
+        if (ui.page < PG_FX1 || ui.page > PG_FXP)
+            page_set(fx_page_at(0));
+        else if (!ui.grab)
             page_set(fx_page_at(iclamp(fx_pos_of(ui.page) + e, 0, 3)));
-    }                                    /* (elsewhere ALGORITHM does nothing: the filter is K1 on FILTER, Jimmy 18 Dec) */
+    }
     if ((e = plat_enc(EN_PRESET)) != 0) {
         int s = ((ui.saving ? ui.save_slot : set.slot) + NSLOTS + (e > 0 ? 1 : NSLOTS - 1)) % NSLOTS;
         if (ui.saving) {
