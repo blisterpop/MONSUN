@@ -1725,38 +1725,41 @@ static void oled_egt(void)
 
 /* die Ziele: Balken nach links und rechts, das gewählte gelb (SPIRALED: past HPF the list turns to the MOD panel:
  * M1..M3 RATE, LVL; and it serves EG1/EG2 as sources too) */
-/* SPIRALED (DEST work): one list of all 30 destinations, in the order the sound travels (voice, filter, amp and EGs,
- * DIRT, MOD, TIME, then the LFOs' RATE and LVL). K1 (DEST) moves the red row, which scrolls into view (8 rows shown, a
- * thin bar on the right shows where you are); K2 (LVL) sets it. A bar on each row: this source's level there */
+/* SPIRALED (DEST work): all 30 destinations, two to a row as before, in the order the sound travels (voice, filter, amp
+ * and EGs, DIRT, MOD, TIME, then each LFO's RATE and LVL side by side). K1 (DEST) moves the red name; the rows scroll to
+ * keep it in view (8 rows, 16 destinations show; a thin bar on the right shows where you are); K2 (LVL) sets it */
 static void oled_dest(int m, const char *who, const char *right)
 {
     static uint8_t top[MN_NSRC];         /* the first row shown, per page */
-    enum { ROWS = 8, Y0 = 19, DY = 10, MID = 168, HW = 56 };
-    int r, sel = ui.dest[m];
+    enum { ROWS = 8, NROW = (MN_NDEST + 1) / 2, Y0 = 19, DY = 10, NAMEW = 50, HW = 26 };
+    int r, c, sel = ui.dest[m], srow = sel / 2;
     (void)who;
-    if (sel < top[m])
-        top[m] = (uint8_t)sel;
-    if (sel >= top[m] + ROWS)
-        top[m] = (uint8_t)(sel - ROWS + 1);
-    cv_text(10, 7, &FONT_T, "DESTINATION", C_OLED_DIM);
+    if (srow < top[m])
+        top[m] = (uint8_t)srow;
+    if (srow >= top[m] + ROWS)
+        top[m] = (uint8_t)(srow - ROWS + 1);
+    cv_text(12, 7, &FONT_T, "DESTINATION", C_OLED_DIM);
     if (right)
-        cv_text(232 - text_w(&FONT_T, right), 7, &FONT_T, right, C_OLED_DIM);
-    if (sel - top[m] < ROWS)             /* the row you are on: a light band (first, under everything) */
-        rrect(6, Y0 + (sel - top[m]) * DY - 1, 226, DY, 2.0f, c3(C_TINT), c3(C_TINT), 1.0f);
-    for (r = 0; r < ROWS && top[m] + r < MN_NDEST; r++) {
-        int d = top[m] + r, y = Y0 + r * DY, x, v = edit.lvl[m][d], w = (v - 64) * HW / 63;
-        cv_text(10, y, &FONT_T, MN_DEST_NAME[d], d == sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);
-        for (x = MID - HW; x <= MID + HW; x++)
-            px_blend(x, y + 4, x == MID ? c3(C_SUB) : c3(C_LINE), 1.0f);
-        if (v != 64) {
-            col3 c = d == sel ? c3(C_YEL) : c3(C_TEAL);
-            if (w == 0)
-                w = v > 64 ? 1 : -1;
-            rrect(w > 0 ? MID : MID + w, y + 2, w > 0 ? w + 1 : -w + 1, 5, 2.0f, c, c, 1.0f);
+        cv_text(230 - text_w(&FONT_T, right), 7, &FONT_T, right, C_OLED_DIM);
+    for (r = 0; r < ROWS && top[m] + r < NROW; r++)
+        for (c = 0; c < 2; c++) {
+            int d = (top[m] + r) * 2 + c, y = Y0 + r * DY, x0 = 12 + c * 112, mid = x0 + NAMEW + HW, x, v, w;
+            if (d >= MN_NDEST)
+                continue;
+            v = edit.lvl[m][d];
+            w = (v - 64) * HW / 63;
+            cv_text(x0, y, &FONT_T, MN_DEST_NAME[d], d == sel ? C_YEL : v != 64 ? C_WHITE : C_OLED_DIM);
+            for (x = mid - HW; x <= mid + HW; x++)
+                px_blend(x, y + 4, x == mid ? c3(C_SUB) : c3(C_LINE), 1.0f);
+            if (v != 64) {
+                col3 col = d == sel ? c3(C_YEL) : c3(C_TEAL);
+                if (w == 0)
+                    w = v > 64 ? 1 : -1;
+                rrect(w > 0 ? mid : mid + w, y + 2, w > 0 ? w + 1 : -w + 1, 5, 2.0f, col, col, 1.0f);
+            }
         }
-    }
     {   /* where you are in the whole list */
-        int h = ROWS * DY, th = h * ROWS / MN_NDEST, ty = (h - th) * top[m] / (MN_NDEST - ROWS);
+        int h = ROWS * DY, th = h * ROWS / NROW, ty = (h - th) * top[m] / (NROW - ROWS);
         for (r = 0; r < h; r++)
             px_blend(237, Y0 - 1 + r, r >= ty && r < ty + th ? c3(C_WHITE) : c3(C_LINE), 1.0f);
     }

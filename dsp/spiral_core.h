@@ -104,7 +104,7 @@ enum { D_CV, D_CV1, D_WAVE, D_COL, D_DET, D_BAL, D_SUB, D_NOISE,
        D_CUT, D_RES, D_FFM, D_EGL, D_HPF,
        D_VCA, D_E1T, D_E2T,
        D_X1G, D_FX1, D_X2F, D_X2S, D_FX2, D_X3F, D_DRFT, D_FX3,   /* (D_FX1..3: each effect's MIX; D_X2S: MOD's own LFO speed; D_DRFT: TIME's drift) */
-       D_M1R, D_M2R, D_M3R, D_M1L, D_M2L, D_M3L,
+       D_M1R, D_M1L, D_M2R, D_M2L, D_M3R, D_M3L,   /* (each LFO's RATE and LVL side by side on the DEST page) */
        MN_NDEST };
 #define MN_NDEST_MAIN D_M1R
 /* SPIRALED (phase 3c): the sources with a level to each destination: M1..M3, then EG1 (FILT) and EG2 (AMP) */
