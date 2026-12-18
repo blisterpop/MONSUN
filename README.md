@@ -78,10 +78,15 @@ shows **ECO**.
 
 ## The modulators
 
-Three, LFO1 to LFO3: each has one source, and its own level to each of 21 destinations at once: the sound (CV, CV1,
-WAV, CUT, VCA, DIRT, FFM, MOD, TIME, RES, EGL, HPF, COL, DRFT) and the modulators themselves (LFO1 to LFO3, RATE and LVL; and MOD SPD, the speed of the MOD effect). DIRT, MOD and TIME move that effect's MIX.
-WAV moves BLEND. CV moves the whole pitch (the filter's key tracking follows); CV1 only the Spiral's (the filter
-stays). COL moves COLOR by up to ±8 dB, on top of the knob (not on MS). Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
+Three, LFO1 to LFO3 (and EG1, EG2 on their own DEST pages): each has one source, and its own level to each of 30
+destinations at once, listed in the order the sound travels: the voice (PITCH, OSC, WAVE, COLOR, DETUNE, BALANCE, SUB,
+NOISE), the filter (CUTOFF, RESO, F FM, EG LEVEL, HP CUT), VCA and the envelopes (EG1 TIME, EG2 TIME), the effects (D GAIN,
+D MIX, M FEED, M SPEED, M MIX, T FEED, T DRIFT, T MIX) and the modulators themselves (LFO1 to LFO3, RATE and LVL). On a
+DEST page **DEST** (K1) scrolls the list (eight rows show; a thin bar on the right shows where you are) and **LVL** (K2)
+sets the level; under the DEST knob the full name shows. EG1/EG2 TIME make that envelope's times up to 8x longer (+) or
+shorter (-). D MIX, M MIX and T MIX move that effect's MIX.
+WAVE moves BLEND. PITCH moves the whole pitch (the filter's key tracking follows); OSC only the Spiral's (the filter
+stays). COLOR moves COLOR by up to ±8 dB, on top of the knob (not on MS). Pitch levels are fine around zero and reach ±24 semitones. A modulator's **RATE** destination speeds
 it up or slows it down by up to 4 octaves (ENV: its times); its **LVL** destination turns its output from nothing to
 double. So one modulator can move another's speed or depth, or its own.
 
@@ -171,8 +176,11 @@ moves on the TIME page while DRFT is modulated: it is seen on the DEST pages.
 | EDIT | **SET** | GLIDE | VCO LVL | VCF TRACK | VCF FFM |
 | EDIT again | **SET 2** | VCA LVL | LEGATO | GLIDE MODE | |
 | FX, then ALGORITHM | **DIRT**, **MOD**, **TIME** (in the chain's order), **FX MORE** | TYPE | | | MIX |
-| GLO | **GLOBAL** | TEMPO | VEL>CUT | VEL>VCA | DLY SYNC |
+| GLO (tap) | **GLOBAL** | TEMPO | VEL>CUT | VEL>VCA | DLY SYNC |
 | GLO again | **SETTINGS** | BEND (semitones) | MIDI CH | VELOCITY (on / fixed) | |
+
+**Back to the default:** hold **GLO** and turn a knob (or SELECT): that control goes back to its default (a LVL to 0).
+GLO itself opens when you let go, unless you turned something meanwhile.
 
 ## Controls
 
